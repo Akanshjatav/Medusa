@@ -1,0 +1,23 @@
+<app-page-header
+  title="New record"
+  [crumbs]="[{ label: 'Sample records', url: '/apps/sample/records' }]"
+/>
+<section class="panel">
+  <form class="form-page" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <mat-form-field appearance="outline">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" autocomplete="off" />
+      <mat-error>Enter a name of at most 200 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Description</mat-label>
+      <textarea matInput formControlName="description" rows="5"></textarea>
+      <mat-error>Use at most 2000 characters.</mat-error>
+    </mat-form-field>
+    <p class="error" role="alert">{{ state.error() }}</p>
+    <div class="buttons">
+      <button matButton="filled" type="submit" [disabled]="state.busy()">Create record</button>
+      <a matButton routerLink="/apps/sample/records">Cancel</a>
+    </div>
+  </form>
+</section>

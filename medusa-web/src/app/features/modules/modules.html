@@ -1,0 +1,97 @@
+<app-page-header title="Modules" />
+<section class="panel flush">
+  <div class="toolbar">
+    <app-search-box label="Search modules" [value]="search()" (search)="search.set($event)" />
+    <span>Turning a module on or off applies to everyone who uses this instance.</span>
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (shown(); as modules) {
+    <div class="table">
+      <table
+        mat-table
+        matSort
+        matSortActive="name"
+        matSortDirection="asc"
+        matSortDisableClear
+        [dataSource]="modules"
+        (matSortChange)="sort.set($event)"
+      >
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Module</th>
+          <td mat-cell *matCellDef="let module">
+            <strong>{{ module.name }}</strong>
+            <div class="muted">{{ module.description }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="version">
+          <th mat-header-cell *matHeaderCellDef>Version</th>
+          <td mat-cell *matCellDef="let module">{{ module.version }}</td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+          <td mat-cell *matCellDef="let module">
+            <span
+              class="chip"
+              [class.good]="status(module) === 'On'"
+              [class.bad]="status(module) === 'Not installed'"
+              >{{ status(module) }}</span
+            >
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="dependencies">
+          <th mat-header-cell *matHeaderCellDef>Needs</th>
+          <td mat-cell *matCellDef="let module">
+            {{ module.dependencies.join(', ') || 'Nothing' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="action">
+          <th mat-header-cell *matHeaderCellDef>
+            <span class="cdk-visually-hidden">Actions</span>
+          </th>
+          <td mat-cell *matCellDef="let module" class="row-actions">
+            @if (mayReadSettings && module.registrationStatus === 'REGISTERED') {
+              <a
+                matButton
+                [routerLink]="['/admin/modules', module.id, 'settings']"
+                [attr.aria-label]="'Settings of ' + module.name"
+                >Settings</a
+              >
+            }
+            @if (module.activationStatus === 'ACTIVE') {
+              @if (mayDeactivate) {
+                <button
+                  matButton
+                  type="button"
+                  [attr.aria-label]="'Turn off ' + module.name"
+                  [disabled]="state.busy()"
+                  (click)="deactivate(module)"
+                >
+                  Turn off
+                </button>
+              }
+            } @else if (mayActivate && module.registrationStatus === 'REGISTERED') {
+              <button
+                matButton="filled"
+                type="button"
+                [attr.aria-label]="'Turn on ' + module.name"
+                [disabled]="state.busy()"
+                (click)="activate(module)"
+              >
+                Turn on
+              </button>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      </table>
+    </div>
+    @if (!modules.length) {
+      <p class="empty">
+        {{ search() ? 'No modules match “' + search() + '”.' : 'No modules are installed.' }}
+      </p>
+    }
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

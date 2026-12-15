@@ -1,0 +1,27 @@
+# Maven
+target/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+
+# IDE (shared run configurations in .run/ are kept)
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

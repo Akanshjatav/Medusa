@@ -1,0 +1,39 @@
+<div class="frame">
+  <section class="intro" aria-hidden="true">
+    <div class="brand"><span class="mark">M</span>MEDUSA</div>
+    <p class="headline">One place for your organization's work.</p>
+    <p class="note">Modules, people and settings, all behind one login.</p>
+  </section>
+  <main>
+    <div class="panel">
+      <h1>Log in</h1>
+      <p class="instance">{{ instanceName }}</p>
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>Username</mat-label>
+          <input
+            matInput
+            formControlName="username"
+            autocomplete="username"
+            autocapitalize="none"
+          />
+          <mat-error>Enter your username.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Password</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="password"
+            autocomplete="current-password"
+          />
+          <mat-error>Enter your password.</mat-error>
+        </mat-form-field>
+        <p class="error" role="alert">{{ error() }}</p>
+        <button matButton="filled" type="submit" [disabled]="busy()">
+          {{ busy() ? 'Logging in…' : 'Log in' }}
+        </button>
+      </form>
+    </div>
+  </main>
+</div>

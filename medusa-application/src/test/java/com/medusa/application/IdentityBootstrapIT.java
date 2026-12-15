@@ -1,0 +1,99 @@
+package com.medusa.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.medusa.core.users.entity.User;
+import com.medusa.core.users.repository.UserRepository;
+import com.medusa.core.users.repository.UserRoleRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/** Needs Docker; reported as skipped when Docker is not available. Each test gets a fresh database. */
+@Testcontainers(disabledWithoutDocker = true)
+class IdentityBootstrapIT {
+
+    @Container
+    final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.7");
+
+    @Test
+    void devProfileCreatesOneAdministratorAndLeavesItAloneOnRestart() {
+        String originalHash;
+        try (ConfigurableApplicationContext context = start("dev", "first-password")) {
+            User admin = context.getBean(UserRepository.class).findByUsername("admin").orElseThrow();
+            originalHash = admin.getPasswordHash();
+
+            assertThat(admin.getId().version()).isEqualTo(7);
+            assertThat(originalHash).startsWith("$2").doesNotContain("first-password");
+            assertThat(context.getBean(PasswordEncoder.class).matches("first-password", originalHash)).isTrue();
+            assertThat(context.getBean(UserRoleRepository.class).findPermissionKeys(admin.getId()))
+                    .filteredOn(key -> key.startsWith("platform."))
+                    .containsExactlyInAnyOrder(
+                            "platform.user.read",
+                            "platform.user.create",
+                            "platform.user.activate",
+                            "platform.user.deactivate",
+                            "platform.user.assign-roles",
+                            "platform.role.read",
+                            "platform.module.read",
+                            "platform.module.activate",
+                            "platform.module.deactivate",
+                            "platform.configuration.read",
+                            "platform.configuration.update");
+            assertThat(context.getBean(JdbcClient.class).sql("""
+                    select o.code from user_organizations uo
+                    join organizations o on o.id = uo.organization_id
+                    where uo.user_id = :id""").param("id", admin.getId()).query(String.class).list())
+                    .containsExactly("default");
+        }
+
+        try (ConfigurableApplicationContext context = start("dev", "second-password")) {
+            JdbcClient jdbc = context.getBean(JdbcClient.class);
+            assertThat(context.getBean(UserRepository.class).findAll())
+                    .singleElement().extracting(User::getPasswordHash).isEqualTo(originalHash);
+            assertThat(count(jdbc, "organizations")).isEqualTo(1);
+            assertThat(count(jdbc, "roles")).isEqualTo(1);
+            assertThat(count(jdbc, "user_roles")).isEqualTo(1);
+            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(11);
+            assertThat(count(jdbc, "role_permissions")).isEqualTo(count(jdbc, "permissions"));
+        }
+    }
+
+    @Test
+    void otherProfilesRegisterPermissionsButCreateNoUsers() {
+        try (ConfigurableApplicationContext context = start("production", "unused")) {
+            JdbcClient jdbc = context.getBean(JdbcClient.class);
+            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(11);
+            assertThat(count(jdbc, "users")).isZero();
+            assertThat(count(jdbc, "organizations")).isZero();
+        }
+    }
+
+    @Test
+    void usernamesAreUniqueRegardlessOfCase() {
+        try (ConfigurableApplicationContext context = start("production", "unused")) {
+            UserRepository users = context.getBean(UserRepository.class);
+            users.saveAndFlush(new User("sam", "sam@example.com", "hash"));
+
+            assertThatThrownBy(() -> users.saveAndFlush(new User("SAM", "other@example.com", "hash")))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
+    private ConfigurableApplicationContext start(String profile, String adminPassword) {
+        return TestInstance.start(
+                postgres,
+                "--spring.profiles.active=" + profile,
+                "--medusa.development.admin-password=" + adminPassword);
+    }
+
+    private static int count(JdbcClient jdbc, String table) {
+        return jdbc.sql("select count(*) from " + table).query(Integer.class).single();
+    }
+}

@@ -1,0 +1,82 @@
+@if (user(); as user) {
+  <header class="hero">
+    <div>
+      <p class="muted">{{ today | date: 'fullDate' }}</p>
+      <h1>Welcome back, {{ user.username }}</h1>
+      <p class="muted">{{ user.organization.name }} · {{ instanceName }}</p>
+    </div>
+    @if (mayCreateUser) {
+      <a matButton="filled" routerLink="/admin/users/new">
+        <app-icon name="add" />
+        New user
+      </a>
+    }
+  </header>
+
+  <section class="stats" aria-label="Numbers">
+    @if (mayReadUsers) {
+      <a class="panel stat" routerLink="/admin/users">
+        <span class="label">Users</span>
+        <span class="value">{{ userCount() ?? '–' }}</span>
+        <span class="muted">in {{ user.organization.name }}</span>
+      </a>
+    }
+    @if (mayReadModules) {
+      <a class="panel stat" routerLink="/admin/modules">
+        <span class="label">Modules turned on</span>
+        <span class="value"
+          >{{ modules()?.on ?? '–' }}<small>/{{ modules()?.total ?? '–' }}</small></span
+        >
+        <span class="meter" aria-hidden="true"
+          ><span [style.width.%]="modulePercent()"></span
+        ></span>
+      </a>
+    }
+    <div class="panel stat">
+      <span class="label">Your permissions</span>
+      <span class="value">{{ user.permissions.length }}</span>
+      <span class="muted"
+        >from {{ user.roles.length }} {{ user.roles.length === 1 ? 'role' : 'roles' }}</span
+      >
+    </div>
+  </section>
+
+  <section class="row">
+    <div class="panel">
+      <h2>Your apps</h2>
+      @if (entries().length) {
+        <ul class="apps" aria-label="Available pages">
+          @for (entry of entries(); track entry.routeKey) {
+            <li>
+              <a [routerLink]="entry.url">
+                <span class="dot"><app-icon name="apps" /></span>
+                <span>
+                  <strong>{{ entry.label }}</strong>
+                  <small class="muted">{{ entry.moduleName }}</small>
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">
+          No apps are turned on for you yet.
+          @if (mayReadModules) {
+            Turn one on under <a routerLink="/admin/modules">Modules</a>.
+          }
+        </p>
+      }
+    </div>
+    <div class="account">
+      <h2>Your account</h2>
+      <dl>
+        <dt>Email</dt>
+        <dd>{{ user.email }}</dd>
+        <dt>Organization</dt>
+        <dd>{{ user.organization.name }}</dd>
+        <dt>Roles</dt>
+        <dd>{{ user.roles.join(', ') || 'None yet' }}</dd>
+      </dl>
+    </div>
+  </section>
+}

@@ -1,0 +1,339 @@
+@use '@angular/material' as mat;
+
+// The MEDUSA look: a dark green frame, a pale mint page and white cards.
+// Bright green marks what is active or good; orange marks problems.
+:root {
+  --mds-frame: #083a3c;
+  --mds-frame-raised: rgb(255 255 255 / 8%);
+  --mds-frame-text: #e6f2ef;
+  --mds-frame-muted: #93b7b1;
+  --mds-page: #f3f9f7;
+  --mds-card: #ffffff;
+  --mds-ink: #0b2424;
+  --mds-muted: #5a706d;
+  --mds-line: #e2ece9;
+  --mds-accent: #41d87b;
+  --mds-accent-soft: #dcf6e6;
+  // Bright green is too light for text on white, so text and links use this one.
+  --mds-accent-text: #0b7a45;
+  --mds-warning: #ff6425;
+  --mds-warning-soft: #ffe8dd;
+  --mds-warning-text: #c2410c;
+  --mds-radius: 20px;
+  --mds-radius-small: 10px;
+  --mds-font: 'Lexend Deca Variable', system-ui, sans-serif;
+}
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$green-palette,
+        tertiary: mat.$orange-palette,
+      ),
+      typography: (
+        plain-family: var(--mds-font),
+        brand-family: var(--mds-font),
+      ),
+      density: 0,
+    )
+  );
+  @include mat.theme-overrides(
+    (
+      primary: #0b7a45,
+      on-primary: #ffffff,
+      primary-container: #dcf6e6,
+      on-primary-container: #083a3c,
+      secondary-container: #dcf6e6,
+      on-secondary-container: #083a3c,
+      error: #c2410c,
+      on-surface: #0b2424,
+      on-surface-variant: #5a706d,
+      outline: #9fb5b1,
+      outline-variant: #e2ece9,
+      surface: #ffffff,
+      surface-container-lowest: #ffffff,
+      surface-container-low: #ffffff,
+      surface-container: #ffffff,
+      surface-container-high: #ffffff,
+      surface-container-highest: #f3f9f7,
+    )
+  );
+  @include mat.button-overrides(
+    (
+      filled-container-color: #0b2424,
+      filled-label-text-color: #ffffff,
+      filled-container-shape: 10px,
+      outlined-container-shape: 10px,
+      outlined-outline-color: #0b2424,
+      outlined-label-text-color: #0b2424,
+      text-container-shape: 10px,
+      text-label-text-color: #0b2424,
+      protected-container-shape: 10px,
+      tonal-container-shape: 10px,
+    )
+  );
+  @include mat.sidenav-overrides(
+    (
+      container-background-color: #083a3c,
+      container-text-color: #e6f2ef,
+      container-shape: 0,
+      content-background-color: #083a3c,
+    )
+  );
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: 10px,
+    )
+  );
+  @include mat.dialog-overrides(
+    (
+      container-shape: 20px,
+    )
+  );
+  @include mat.menu-overrides(
+    (
+      container-shape: 12px,
+    )
+  );
+  @include mat.table-overrides(
+    (
+      header-headline-color: #5a706d,
+      header-headline-weight: 500,
+      row-item-outline-color: #e2ece9,
+    )
+  );
+}
+
+body {
+  margin: 0;
+  background: var(--mds-frame);
+  color: var(--mds-ink);
+  font: var(--mat-sys-body-medium);
+  font-family: var(--mds-font);
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font: 600 1.75rem/1.25 var(--mds-font);
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--mds-accent-text);
+}
+
+/** A white card on the page. Lists, forms and dashboard tiles sit on one. */
+.panel {
+  padding: 1.25rem;
+  border-radius: var(--mds-radius);
+  background: var(--mds-card);
+  overflow-x: auto;
+
+  &.flush {
+    padding: 0.5rem 0;
+  }
+}
+
+.error {
+  color: var(--mat-sys-error);
+
+  &:empty {
+    display: none;
+  }
+}
+
+app-page-header {
+  display: block;
+  margin-bottom: 1.5rem;
+
+  .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    color: var(--mds-muted);
+
+    a {
+      color: var(--mds-muted);
+      text-decoration: none;
+
+      &:hover {
+        color: var(--mds-accent-text);
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+
+  h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+}
+
+/** Above a list: the search field and how many entries there are. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.5rem 1rem;
+  color: var(--mds-muted);
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(22rem, 100%);
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--mds-line);
+  border-radius: var(--mds-radius-small);
+  background: var(--mds-page);
+  color: var(--mds-muted);
+
+  &:focus-within {
+    border-color: var(--mds-accent-text);
+    outline: 1px solid var(--mds-accent-text);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--mds-ink);
+    font: inherit;
+  }
+}
+
+/** A row that opens its record when clicked. Its first cell also holds a link for keyboards. */
+tr.open-row {
+  cursor: pointer;
+
+  &:hover td {
+    background: var(--mds-page);
+  }
+}
+
+td a.record-link {
+  color: var(--mds-ink);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--mds-accent-text);
+    text-decoration: underline;
+  }
+}
+
+.muted {
+  color: var(--mds-muted);
+}
+
+.empty {
+  margin: 0;
+  padding: 2rem 1rem;
+  color: var(--mds-muted);
+  text-align: center;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--mds-line);
+  color: var(--mds-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--mds-muted);
+    content: '';
+  }
+
+  &.good {
+    background: var(--mds-accent-soft);
+
+    &::before {
+      background: var(--mds-accent);
+    }
+  }
+
+  &.bad {
+    background: var(--mds-warning-soft);
+
+    &::before {
+      background: var(--mds-warning);
+    }
+  }
+}
+
+/** The fields of a record, read-only, in two columns where there is room. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1.25rem 2rem;
+  margin: 0;
+
+  dt {
+    margin-bottom: 0.25rem;
+    color: var(--mds-muted);
+    font-size: 0.8125rem;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+/** A form on its own page. */
+.form-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 36rem;
+
+  .buttons {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+}
+
+td.row-actions {
+  text-align: end;
+  white-space: nowrap;
+}

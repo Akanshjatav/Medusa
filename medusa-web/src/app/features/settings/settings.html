@@ -1,0 +1,68 @@
+@if (module(); as module) {
+  <app-page-header [title]="'Settings of ' + module.moduleName" [crumbs]="crumbs" />
+  <section class="panel">
+    @if (hasOrganizationSettings()) {
+      <mat-button-toggle-group
+        aria-label="Where the settings apply"
+        hideSingleSelectionIndicator
+        [value]="scope()"
+        [disabled]="state.busy() || changed"
+        (change)="choose($event.value)"
+      >
+        <mat-button-toggle value="PLATFORM">Whole instance</mat-button-toggle>
+        <mat-button-toggle value="ORGANIZATION">Only {{ organization }}</mat-button-toggle>
+      </mat-button-toggle-group>
+      <p>
+        @if (scope() === 'PLATFORM') {
+          These values apply to every organization that has no value of its own.
+        } @else {
+          These values replace the ones of the whole instance for {{ organization }}.
+        }
+      </p>
+    }
+    <form (submit)="$event.preventDefault(); save()" novalidate>
+      @for (field of fields(); track field.control) {
+        <mat-form-field appearance="outline">
+          <mat-label>{{ field.setting.description }}</mat-label>
+          @if (field.options.length) {
+            <mat-select [formControl]="field.control">
+              <mat-option value="">{{ field.fallback }}</mat-option>
+              @for (option of field.options; track option.value) {
+                <mat-option [value]="option.value">{{ option.label }}</mat-option>
+              }
+            </mat-select>
+          } @else {
+            <input matInput [formControl]="field.control" autocomplete="off" />
+          }
+          @if (!field.options.length && !field.control.value) {
+            <mat-hint>{{ field.fallback }}</mat-hint>
+          }
+          <mat-hint align="end">{{ field.setting.key }}</mat-hint>
+          <mat-error>{{
+            field.control.hasError('required') ? 'This setting needs a value.' : field.problem
+          }}</mat-error>
+        </mat-form-field>
+      } @empty {
+        <p>This module has no settings.</p>
+      }
+      <p class="error" role="alert">{{ state.error() }}</p>
+      <p role="status">{{ saved() && !changed ? 'Saved.' : '' }}</p>
+      @if (mayUpdate && fields().length) {
+        <div class="actions">
+          <button matButton="filled" type="submit" [disabled]="state.busy() || !changed">
+            Save
+          </button>
+          <button matButton type="button" [disabled]="state.busy() || !changed" (click)="discard()">
+            Discard changes
+          </button>
+        </div>
+      }
+    </form>
+  </section>
+} @else {
+  <app-page-header title="Settings" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p>Loading…</p>
+  }
+}

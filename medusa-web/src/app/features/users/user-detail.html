@@ -1,0 +1,77 @@
+@if (user(); as user) {
+  <app-page-header [title]="user.username" [crumbs]="crumbs">
+    <span status class="chip" [class.good]="user.active" [class.bad]="!user.active">{{
+      user.active ? 'Active' : 'Deactivated'
+    }}</span>
+    @if (mayAssignRoles) {
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="assignRoles(user)"
+      >
+        Change roles
+      </button>
+    }
+    @if (!user.active && mayActivate) {
+      <button
+        matButton="filled"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="change(user, 'activate')"
+      >
+        Activate
+      </button>
+    }
+    @if (user.active && mayDeactivate && !isSelf(user)) {
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="deactivate(user)"
+      >
+        Deactivate
+      </button>
+    }
+  </app-page-header>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Username</dt>
+        <dd>
+          {{ user.username }}
+          @if (isSelf(user)) {
+            <span class="muted">(you)</span>
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Email</dt>
+        <dd>{{ user.email }}</dd>
+      </div>
+      <div>
+        <dt>Roles</dt>
+        <dd>{{ user.roles.join(', ') || 'None. This user can log in but do nothing yet.' }}</dd>
+      </div>
+      <div>
+        <dt>Status</dt>
+        <dd>{{ user.active ? 'Active' : 'Deactivated. This user cannot log in.' }}</dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>{{ user.createdAt | date: 'medium' }}</dd>
+      </div>
+      <div>
+        <dt>Last changed</dt>
+        <dd>{{ user.updatedAt | date: 'medium' }}</dd>
+      </div>
+    </dl>
+  </section>
+} @else {
+  <app-page-header title="User" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

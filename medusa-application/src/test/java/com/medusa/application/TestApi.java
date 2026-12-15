@@ -1,0 +1,89 @@
+package com.medusa.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.Map;
+import org.springframework.context.ConfigurableApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** HTTP calls to a running test instance. */
+final class TestApi {
+
+    static final String PASSWORD = "correct-password";
+
+    private static final String LOGIN = "/api/v1/auth/login";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+
+    private TestApi() {
+    }
+
+    static HttpResponse<String> login(ConfigurableApplicationContext instance, String username, String password)
+            throws IOException, InterruptedException {
+        return send(request(instance, LOGIN)
+                .header("Content-Type", "application/json")
+                .POST(loginBody(username, password)));
+    }
+
+    static HttpRequest.BodyPublisher loginBody(String username, String password) {
+        return HttpRequest.BodyPublishers.ofString(
+                JSON.writeValueAsString(Map.of("username", username, "password", password)));
+    }
+
+    /** Access token of the development administrator. */
+    static String token(ConfigurableApplicationContext instance) throws IOException, InterruptedException {
+        return token(instance, "admin");
+    }
+
+    static String token(ConfigurableApplicationContext instance, String username)
+            throws IOException, InterruptedException {
+        HttpResponse<String> response = login(instance, username, PASSWORD);
+        assertThat(response.statusCode()).isEqualTo(200);
+        return json(response).get("accessToken").asString();
+    }
+
+    static HttpResponse<String> get(ConfigurableApplicationContext instance, String path, String token)
+            throws IOException, InterruptedException {
+        return call(instance, "GET", path, token, null);
+    }
+
+    /** Sends {@code body} as JSON, or no body when it is null. */
+    static HttpResponse<String> call(
+            ConfigurableApplicationContext instance, String method, String path, String token, Object body)
+            throws IOException, InterruptedException {
+        return send(request(instance, path)
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .method(method, body == null
+                        ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))));
+    }
+
+    static HttpRequest.Builder request(ConfigurableApplicationContext instance, String path) {
+        String port = instance.getEnvironment().getRequiredProperty("local.server.port");
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+    }
+
+    static HttpResponse<String> send(HttpRequest.Builder request) throws IOException, InterruptedException {
+        return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    static JsonNode json(HttpResponse<String> response) {
+        return JSON.readTree(response.body());
+    }
+
+    static void assertProblem(HttpResponse<String> response, int status, String code) {
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+        assertThat(response.headers().firstValue("Content-Type").orElse("")).startsWith("application/problem+json");
+        JsonNode body = json(response);
+        assertThat(body.get("code").asString()).isEqualTo(code);
+        assertThat(body.get("correlationId").asString())
+                .isEqualTo(response.headers().firstValue("X-Correlation-ID").orElseThrow());
+    }
+}

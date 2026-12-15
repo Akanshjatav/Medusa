@@ -1,0 +1,24 @@
+# Local development only. These credentials match the docker-compose.yml defaults.
+medusa:
+  instance:
+    id: dev
+    public-base-url: ${MEDUSA_PUBLIC_BASE_URL:http://localhost:8080}
+  # Created at first startup by DevelopmentBootstrap, which only runs in this profile.
+  development:
+    organization-code: default
+    organization-name: Default Organization
+    admin-username: admin
+    admin-email: admin@medusa.local
+    admin-password: ${MEDUSA_DEV_ADMIN_PASSWORD:medusa_dev_admin}
+
+spring:
+  datasource:
+    url: ${MEDUSA_DB_URL:jdbc:postgresql://localhost:5433/medusa_db}
+    username: ${MEDUSA_DB_USERNAME:medusa}
+    password: ${MEDUSA_DB_PASSWORD:medusa_dev}
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

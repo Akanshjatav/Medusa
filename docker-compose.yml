@@ -1,0 +1,22 @@
+name: medusa
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: medusa_db
+      POSTGRES_USER: ${MEDUSA_DB_USERNAME:-medusa}
+      POSTGRES_PASSWORD: ${MEDUSA_DB_PASSWORD:-medusa_dev}
+    ports:
+      # 5433 on the host, so it can run next to a PostgreSQL already using 5432.
+      - "127.0.0.1:${MEDUSA_DB_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

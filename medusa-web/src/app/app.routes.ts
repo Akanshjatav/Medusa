@@ -1,0 +1,80 @@
+import { Routes } from '@angular/router';
+import { requireLogin, skipLoginWhenLoggedIn } from './core/auth/auth.guard';
+import { requirePermission } from './core/auth/permission.guard';
+import { Permissions } from './core/auth/permissions';
+import { FrontendModuleManifest } from './core/modules/frontend-module';
+import { requireModuleRoute } from './core/modules/module.guard';
+
+/** The platform's own pages, plus the pages of the given modules below /apps. */
+export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes {
+  return [
+    {
+      path: 'login',
+      title: 'Log in | MEDUSA',
+      canActivate: [skipLoginWhenLoggedIn],
+      loadComponent: () => import('./features/login/login').then((m) => m.Login),
+    },
+    {
+      path: 'unavailable',
+      title: 'Not available | MEDUSA',
+      loadComponent: () => import('./features/unavailable/unavailable').then((m) => m.Unavailable),
+    },
+    {
+      path: '',
+      canActivate: [requireLogin],
+      canActivateChild: [requireLogin],
+      loadComponent: () => import('./layout/shell').then((m) => m.Shell),
+      children: [
+        {
+          path: '',
+          pathMatch: 'full',
+          title: 'Dashboard | MEDUSA',
+          loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+        },
+        {
+          path: 'admin/modules',
+          title: 'Modules | MEDUSA',
+          canActivate: [requirePermission(Permissions.moduleRead)],
+          loadComponent: () => import('./features/modules/modules').then((m) => m.Modules),
+        },
+        {
+          path: 'admin/modules/:moduleId/settings',
+          title: 'Module settings | MEDUSA',
+          canActivate: [requirePermission(Permissions.configurationRead)],
+          loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
+        },
+        {
+          path: 'admin/users',
+          title: 'Users | MEDUSA',
+          canActivate: [requirePermission(Permissions.userRead)],
+          loadComponent: () => import('./features/users/users').then((m) => m.Users),
+        },
+        {
+          path: 'admin/users/new',
+          title: 'New user | MEDUSA',
+          canActivate: [requirePermission(Permissions.userCreate)],
+          loadComponent: () => import('./features/users/new-user').then((m) => m.NewUser),
+        },
+        {
+          path: 'admin/users/:id',
+          title: 'User | MEDUSA',
+          canActivate: [requirePermission(Permissions.userRead)],
+          loadComponent: () => import('./features/users/user-detail').then((m) => m.UserDetail),
+        },
+        ...modules
+          .flatMap((module) => module.routes)
+          .map(({ routeKey, path, title, loadChildren }) => ({
+            path: `apps/${path}`,
+            title: `${title} | MEDUSA`,
+            canActivateChild: [requireModuleRoute(routeKey)],
+            loadChildren,
+          })),
+        {
+          path: '**',
+          title: 'Not available | MEDUSA',
+          loadComponent: () => import('./features/no-access/no-access').then((m) => m.NoAccess),
+        },
+      ],
+    },
+  ];
+}

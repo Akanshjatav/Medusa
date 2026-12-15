@@ -1,0 +1,107 @@
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  min-height: 100dvh;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2.5rem;
+  color: var(--mds-frame-text);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--mds-radius-small);
+  background: var(--mds-accent);
+  color: var(--mds-frame);
+  font-weight: 700;
+}
+
+.headline {
+  max-width: 22rem;
+  margin: 0;
+  color: #fff;
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.note {
+  margin: 0;
+  color: var(--mds-frame-muted);
+}
+
+main {
+  display: grid;
+  place-items: center;
+  margin: 0.75rem;
+  padding: 1rem;
+  border-radius: 1.5rem;
+  background: var(--mds-page);
+}
+
+.panel {
+  width: 100%;
+  max-width: 24rem;
+  padding: 2rem;
+  box-sizing: border-box;
+}
+
+h1 {
+  margin: 0;
+}
+
+.instance {
+  margin: 0.25rem 0 1.5rem;
+  color: var(--mds-muted);
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+button {
+  height: 2.75rem;
+}
+
+.error {
+  margin: 0 0 0.5rem;
+}
+
+@media (width < 760px) {
+  .frame {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .intro {
+    padding: 1.25rem;
+
+    .headline,
+    .note {
+      display: none;
+    }
+  }
+
+  main {
+    margin: 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+}

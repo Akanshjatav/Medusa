@@ -1,0 +1,30 @@
+@if (record(); as record) {
+  <app-page-header [title]="record.name" [crumbs]="crumbs" />
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Name</dt>
+        <dd>{{ record.name }}</dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>
+          {{ record.createdAt | date: 'medium' }}
+          @if (record.createdBy === userId) {
+            by you
+          }
+        </dd>
+      </div>
+      <div class="wide">
+        <dt>Description</dt>
+        <dd>{{ record.description ?? 'No description.' }}</dd>
+      </div>
+    </dl>
+  </section>
+} @else {
+  <app-page-header title="Record" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

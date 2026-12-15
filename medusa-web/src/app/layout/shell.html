@@ -1,0 +1,82 @@
+<mat-sidenav-container>
+  <mat-sidenav #menu [mode]="small() ? 'over' : 'side'" [opened]="!small()">
+    <div class="frame">
+      <a class="brand" routerLink="/" (click)="small() && menu.close()">
+        <span class="mark" aria-hidden="true">M</span>
+        <span>MEDUSA</span>
+      </a>
+      <div class="instance">{{ instanceName }}</div>
+      <label class="filter">
+        <app-icon name="search" [size]="18" />
+        <input
+          type="search"
+          placeholder="Filter menu"
+          aria-label="Filter menu"
+          autocomplete="off"
+          [value]="filter()"
+          (input)="filter.set($any($event.target).value)"
+          (keydown.escape)="filter.set('')"
+        />
+      </label>
+      <nav aria-label="Main menu" (click)="small() && menu.close()">
+        @for (group of groups(); track group.label) {
+          @if (group.label) {
+            <h2>{{ group.label }}</h2>
+          }
+          @for (entry of group.entries; track entry.url) {
+            <a
+              [routerLink]="entry.url"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              [routerLinkActiveOptions]="{ exact: entry.url === '/' }"
+            >
+              <span class="dot"><app-icon [name]="entry.icon" [size]="18" /></span>
+              {{ entry.label }}
+            </a>
+          }
+        } @empty {
+          <p class="none">Nothing matches “{{ filter() }}”.</p>
+        }
+      </nav>
+      @if (user(); as user) {
+        <button class="account" type="button" [matMenuTriggerFor]="userMenu">
+          <span class="avatar" aria-hidden="true">{{
+            user.username.slice(0, 2).toUpperCase()
+          }}</span>
+          <span class="who">
+            <strong>{{ user.username }}</strong>
+            <small>{{ user.organization.name }}</small>
+          </span>
+        </button>
+        <mat-menu #userMenu="matMenu" yPosition="above">
+          <div class="identity">
+            <div>{{ user.email }}</div>
+            <div>{{ user.organization.name }}</div>
+          </div>
+          <button mat-menu-item type="button" (click)="logout()">
+            <app-icon name="logout" />
+            Log out
+          </button>
+        </mat-menu>
+      }
+    </div>
+  </mat-sidenav>
+  <mat-sidenav-content>
+    @if (small()) {
+      <header class="topbar">
+        <button matIconButton type="button" aria-label="Menu" (click)="menu.toggle()">
+          <app-icon name="menu" [size]="24" />
+        </button>
+        <a class="brand" routerLink="/">
+          <span class="mark" aria-hidden="true">M</span>
+          <span>MEDUSA</span>
+        </a>
+      </header>
+    }
+    <div class="page">
+      <main>
+        <router-outlet />
+      </main>
+    </div>
+  </mat-sidenav-content>
+</mat-sidenav-container>

@@ -1,0 +1,27 @@
+<app-page-header title="New user" [crumbs]="[{ label: 'Users', url: '/admin/users' }]" />
+<section class="panel">
+  <form class="form-page" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <mat-form-field appearance="outline">
+      <mat-label>Username</mat-label>
+      <input matInput formControlName="username" autocomplete="off" autocapitalize="none" />
+      <mat-hint>Letters, digits, dots, hyphens or underscores.</mat-hint>
+      <mat-error>Use 3 to 100 letters, digits, dots, hyphens or underscores.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Email</mat-label>
+      <input matInput type="email" formControlName="email" autocomplete="off" />
+      <mat-error>Enter a valid email address.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Password</mat-label>
+      <input matInput type="password" formControlName="password" autocomplete="new-password" />
+      <mat-hint>12 to 72 characters. Give it to the user yourself.</mat-hint>
+      <mat-error>Use 12 to 72 characters.</mat-error>
+    </mat-form-field>
+    <p class="error" role="alert">{{ state.error() }}</p>
+    <div class="buttons">
+      <button matButton="filled" type="submit" [disabled]="state.busy()">Create user</button>
+      <a matButton routerLink="/admin/users">Cancel</a>
+    </div>
+  </form>
+</section>

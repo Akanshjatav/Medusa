@@ -1,0 +1,50 @@
+# Values that differ per instance come from the environment. MEDUSA_INSTANCE_ID binds directly to
+# medusa.instance.id. The dev profile (application-dev.yml) supplies local defaults.
+medusa:
+  instance:
+    public-base-url: ${MEDUSA_PUBLIC_BASE_URL:}
+  security:
+    jwt:
+      # One of the two keys is required, except in the dev profile, which generates a throwaway key.
+      private-key: ${MEDUSA_JWT_PRIVATE_KEY:}
+      private-key-file: ${MEDUSA_JWT_PRIVATE_KEY_FILE:}
+      access-token-lifetime: ${MEDUSA_ACCESS_TOKEN_LIFETIME:15m}
+
+spring:
+  application:
+    name: medusa
+  datasource:
+    url: ${MEDUSA_DB_URL}
+    username: ${MEDUSA_DB_USERNAME}
+    password: ${MEDUSA_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  # MigrationOrchestrator runs Flyway. Keep Spring Boot's own run off even if its starter is added.
+  flyway:
+    enabled: false
+
+# API documentation. The dev profile turns it on.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+server:
+  port: ${MEDUSA_SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  structured:
+    format:
+      console: ecs
+    json:
+      add:
+        instanceId: ${medusa.instance.id:unset}
