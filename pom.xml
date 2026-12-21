@@ -22,6 +22,9 @@
         <module>medusa-contracts</module>
         <module>medusa-core</module>
         <module>medusa-modules/medusa-sample</module>
+        <module>medusa-modules/medusa-warehouse-api</module>
+        <module>medusa-modules/medusa-warehouse</module>
+        <module>medusa-modules/medusa-inventory</module>
         <module>medusa-application</module>
     </modules>
 
@@ -48,6 +51,21 @@
             <dependency>
                 <groupId>com.medusa</groupId>
                 <artifactId>medusa-sample</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-warehouse-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-warehouse</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-inventory</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

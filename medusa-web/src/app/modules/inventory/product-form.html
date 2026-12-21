@@ -1,0 +1,122 @@
+<app-page-header
+  [title]="id() ? 'Edit ' + (editing()?.code ?? 'product') : 'New product'"
+  [crumbs]="crumbs()"
+/>
+<section class="panel">
+  @if (units()?.length === 0 && !id()) {
+    <p class="muted">
+      A product needs a unit to be counted in.
+      <a [routerLink]="[unitsUrl, 'new']">Create a unit of measure</a> first, such as PCS for
+      pieces.
+    </p>
+  }
+  <form class="form-page" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <mat-form-field appearance="outline">
+      <mat-label>Code</mat-label>
+      <input matInput formControlName="code" autocomplete="off" />
+      @if (id()) {
+        <mat-hint>The code cannot be changed.</mat-hint>
+      } @else {
+        <mat-hint>Permanent, such as HAM-01. Saved in capitals.</mat-hint>
+      }
+      <mat-error
+        >Use up to 40 letters, digits, - _ . or /, starting with a letter or digit.</mat-error
+      >
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" autocomplete="off" />
+      <mat-error>Enter a name of at most 200 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Base unit</mat-label>
+      <mat-select formControlName="baseUnitId">
+        @for (unit of units() ?? []; track unit.id) {
+          <mat-option [value]="unit.id">{{ unit.code }} · {{ unit.name }}</mat-option>
+        }
+      </mat-select>
+      @if (id()) {
+        <mat-hint>Cannot be changed, because stock is counted in it.</mat-hint>
+      } @else {
+        <mat-hint>Stock is counted in this unit. Cannot be changed later.</mat-hint>
+      }
+      <mat-error>Choose the unit stock is counted in.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Category</mat-label>
+      <mat-select formControlName="categoryId">
+        <mat-option value="">None</mat-option>
+        @for (category of categories(); track category.id) {
+          <mat-option [value]="category.id">{{ category.code }} · {{ category.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Default warehouse</mat-label>
+      <mat-select formControlName="defaultWarehouseId">
+        <mat-option value="">None</mat-option>
+        @for (warehouse of warehouses() ?? []; track warehouse.id) {
+          <mat-option [value]="warehouse.id">
+            {{ warehouse.code }} · {{ warehouse.name }}{{ warehouse.active ? '' : ' (inactive)' }}
+          </mat-option>
+        }
+      </mat-select>
+      @if (warehouses() === undefined) {
+        <mat-hint>You may not view warehouses, so none can be chosen here.</mat-hint>
+      } @else {
+        <mat-hint>Only active warehouses can be chosen.</mat-hint>
+      }
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Description</mat-label>
+      <textarea matInput formControlName="description" rows="4"></textarea>
+      <mat-error>Use at most 2000 characters.</mat-error>
+    </mat-form-field>
+
+    <fieldset class="rows" formArrayName="units">
+      <legend>Other units</legend>
+      <p class="muted">
+        Units the product can also be counted in, such as a box of 12. Each is converted to the base
+        unit.
+      </p>
+      @for (row of unitRows.controls; track row; let index = $index) {
+        <div class="unit-row" [formGroupName]="index">
+          <mat-form-field appearance="outline">
+            <mat-label>Unit</mat-label>
+            <mat-select formControlName="unitId">
+              @for (unit of otherUnits(); track unit.id) {
+                <mat-option [value]="unit.id">{{ unit.code }} · {{ unit.name }}</mat-option>
+              }
+            </mat-select>
+            <mat-error>Choose a unit.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>{{ baseCode() }} in one</mat-label>
+            <input matInput formControlName="factor" inputmode="decimal" autocomplete="off" />
+            <mat-error>Enter a number above 0 with at most 4 decimals.</mat-error>
+          </mat-form-field>
+          <button
+            matIconButton
+            type="button"
+            [attr.aria-label]="'Remove unit ' + (index + 1)"
+            (click)="removeUnit(index)"
+          >
+            <app-icon name="close" />
+          </button>
+        </div>
+      }
+      <button matButton="outlined" type="button" (click)="addUnit()">
+        <app-icon name="add" />
+        Add unit
+      </button>
+    </fieldset>
+
+    <p class="error" role="alert">{{ state.error() }}</p>
+    <div class="buttons">
+      <button matButton="filled" type="submit" [disabled]="state.busy() || (id() && !editing())">
+        {{ id() ? 'Save changes' : 'Create product' }}
+      </button>
+      <a matButton [routerLink]="cancelUrl()">Cancel</a>
+    </div>
+  </form>
+</section>

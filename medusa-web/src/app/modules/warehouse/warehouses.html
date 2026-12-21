@@ -1,0 +1,79 @@
+<app-page-header title="Warehouses">
+  @if (mayManage) {
+    <a matButton="filled" [routerLink]="[url, 'new']">
+      <app-icon name="add" />
+      New warehouse
+    </a>
+  }
+</app-page-header>
+<section class="panel flush">
+  <div class="toolbar">
+    <app-search-box
+      label="Search code or name"
+      [value]="search()"
+      (search)="show({ search: $event })"
+    />
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      aria-label="Status"
+      [value]="status() ?? ''"
+      (change)="show({ status: $event.value })"
+    >
+      <mat-button-toggle value="">All</mat-button-toggle>
+      <mat-button-toggle value="active">Active</mat-button-toggle>
+      <mat-button-toggle value="inactive">Inactive</mat-button-toggle>
+    </mat-button-toggle-group>
+    @if (warehouses(); as warehouses) {
+      <span>
+        {{ warehouses.totalItems }} {{ warehouses.totalItems === 1 ? 'warehouse' : 'warehouses' }}
+      </span>
+    }
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (warehouses(); as warehouses) {
+    <table
+      mat-table
+      matSort
+      matSortDisableClear
+      [dataSource]="warehouses.items"
+      [matSortActive]="sortColumn()"
+      [matSortDirection]="sortDirection()"
+      (matSortChange)="show({ sort: $event.active, direction: $event.direction || 'asc' })"
+    >
+      <ng-container matColumnDef="code">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
+        <td mat-cell *matCellDef="let warehouse">
+          <a class="record-link" [routerLink]="[url, warehouse.id]">{{ warehouse.code }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
+        <td mat-cell *matCellDef="let warehouse">{{ warehouse.name }}</td>
+      </ng-container>
+      <ng-container matColumnDef="active">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+        <td mat-cell *matCellDef="let warehouse">
+          <span class="chip" [class.good]="warehouse.active" [class.bad]="!warehouse.active">{{
+            warehouse.active ? 'Active' : 'Inactive'
+          }}</span>
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!warehouses.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages of warehouses"
+      hidePageSize
+      [length]="warehouses.totalItems"
+      [pageIndex]="warehouses.page"
+      [pageSize]="warehouses.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

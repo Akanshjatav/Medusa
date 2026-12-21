@@ -1,0 +1,87 @@
+<app-page-header title="Stock documents" />
+<section class="panel flush">
+  <div class="toolbar filters">
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      aria-label="Status"
+      [value]="status() ?? ''"
+      (change)="show({ status: $event.value })"
+    >
+      <mat-button-toggle value="">All</mat-button-toggle>
+      <mat-button-toggle value="DRAFT">Draft</mat-button-toggle>
+      <mat-button-toggle value="POSTED">Posted</mat-button-toggle>
+      <mat-button-toggle value="CANCELLED">Cancelled</mat-button-toggle>
+    </mat-button-toggle-group>
+    <mat-form-field appearance="outline" class="type" subscriptSizing="dynamic">
+      <mat-label>Type</mat-label>
+      <mat-select [value]="type() ?? ''" (selectionChange)="show({ type: $event.value })">
+        <mat-option value="">All types</mat-option>
+        @for (option of types; track option) {
+          <mat-option [value]="option">{{ typeLabels[option] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <app-stock-filters [withProduct]="false" [warehouse]="warehouse()" (changed)="show($event)" />
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (documents(); as documents) {
+    <table
+      mat-table
+      matSort
+      matSortDisableClear
+      [dataSource]="documents.items"
+      [matSortActive]="sortColumn()"
+      [matSortDirection]="sortDirection()"
+      (matSortChange)="show({ sort: $event.active, direction: $event.direction || 'asc' })"
+    >
+      <ng-container matColumnDef="type">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Type</th>
+        <td mat-cell *matCellDef="let document">
+          <a class="record-link" [routerLink]="[url, document.id]">{{
+            typeLabels[document.type]
+          }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="reference">
+        <th mat-header-cell *matHeaderCellDef>Reference</th>
+        <td mat-cell *matCellDef="let document">{{ document.reference ?? '—' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="warehouse">
+        <th mat-header-cell *matHeaderCellDef>Warehouse</th>
+        <td mat-cell *matCellDef="let document">{{ document.warehouse.code }}</td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+        <td mat-cell *matCellDef="let document">
+          <app-stock-status [of]="document.status" [reversed]="document.reversed" />
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="postingDate">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Posting date</th>
+        <td mat-cell *matCellDef="let document">
+          {{ document.postingDate ? (document.postingDate | date: 'mediumDate') : '—' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="createdAt">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Created</th>
+        <td mat-cell *matCellDef="let document">{{ document.createdAt | date: 'medium' }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!documents.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages of stock documents"
+      hidePageSize
+      [length]="documents.totalItems"
+      [pageIndex]="documents.page"
+      [pageSize]="documents.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

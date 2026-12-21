@@ -1,0 +1,69 @@
+<app-page-header title="Stock">
+  @if (mayReceive) {
+    <a matButton="filled" [routerLink]="[url, 'receive']">Receive</a>
+  }
+  @if (mayIssue) {
+    <a matButton="outlined" [routerLink]="[url, 'issue']">Issue</a>
+  }
+  @if (mayAdjust) {
+    <a matButton="outlined" [routerLink]="[url, 'adjust']">Adjust</a>
+  }
+</app-page-header>
+<section class="panel flush">
+  <div class="toolbar filters">
+    <app-stock-filters [product]="product()" [warehouse]="warehouse()" (changed)="show($event)" />
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (levels(); as levels) {
+    <table
+      mat-table
+      matSort
+      matSortDisableClear
+      [dataSource]="levels.items"
+      [matSortActive]="sortColumn()"
+      [matSortDirection]="sortDirection()"
+      (matSortChange)="show({ sort: $event.active, direction: $event.direction || 'asc' })"
+    >
+      <ng-container matColumnDef="product">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Product</th>
+        <td mat-cell *matCellDef="let level">
+          <a class="record-link" [routerLink]="movementsUrl" [queryParams]="movementsOf(level)"
+            >{{ level.product.code }} · {{ level.product.name }}</a
+          >
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="warehouse">
+        <th mat-header-cell *matHeaderCellDef>Warehouse</th>
+        <td mat-cell *matCellDef="let level">
+          {{ level.warehouse.code }}{{ level.warehouse.active ? '' : ' (inactive)' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="onHand">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>On hand</th>
+        <td mat-cell *matCellDef="let level">
+          {{ level.onHand | number: '1.0-4' }} {{ level.unit.code }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="updatedAt">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Last changed</th>
+        <td mat-cell *matCellDef="let level">{{ level.updatedAt | date: 'medium' }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!levels.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages of stock"
+      hidePageSize
+      [length]="levels.totalItems"
+      [pageIndex]="levels.page"
+      [pageSize]="levels.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

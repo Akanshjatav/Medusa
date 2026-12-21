@@ -35,7 +35,7 @@ class AuthenticationIT {
     private static final String ME = "/api/v1/auth/me";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7");
+    static final PostgreSQLContainer POSTGRES = TestInstance.postgres();
 
     private static ConfigurableApplicationContext acme;
     private static JdbcClient jdbc;

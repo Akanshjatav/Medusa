@@ -1,5 +1,8 @@
 package com.medusa.application;
 
+import static com.tngtech.archunit.base.DescribedPredicate.alwaysTrue;
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
@@ -15,12 +18,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Keeps the module boundaries in {@code docs/ARCHITECTURE_DECISIONS.md} intact. */
 class ArchitectureTest {
 
     private static final Pattern FEATURE = Pattern.compile("com\\.medusa\\.core\\.(\\w+)\\.(controller|dto)");
+
+    private static final Pattern MODULE = Pattern.compile("com\\.medusa\\.modules\\.(\\w+)(\\..*)?");
+
+    private static final String MODULE_API = "com.medusa.modules.*.api..";
 
     private static final JavaClasses CLASSES = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -91,6 +100,55 @@ class ArchitectureTest {
     @Test
     void featuresAndModulesDoNotDependOnEachOtherInCircles() {
         slices().matching("com.medusa.core.(*)..").should().beFreeOfCycles().check(CLASSES);
-        slices().matching("com.medusa.modules.(*)..").should().notDependOnEachOther().check(CLASSES);
+        slices().matching("com.medusa.modules.(*)..").should().notDependOnEachOther()
+                .ignoreDependency(alwaysTrue(), resideInAPackage(MODULE_API))
+                .check(CLASSES);
+    }
+
+    /** One module may use another only through the other's published API (decision 25). */
+    @Test
+    void modulesReachOtherModulesOnlyThroughTheirApi() {
+        for (String module : modules()) {
+            String root = "com.medusa.modules." + module;
+            noClasses().that().resideInAPackage("com.medusa.modules..").and().resideOutsideOfPackage(root + "..")
+                    .should().dependOnClassesThat(
+                            resideInAPackage(root + "..").and(not(resideInAPackage(root + ".api.."))))
+                    .check(CLASSES);
+        }
+    }
+
+    /** Phase 2 Done check: Inventory knows Warehouse only through medusa-warehouse-api. */
+    @Test
+    void inventoryUsesWarehouseOnlyThroughItsApi() {
+        noClasses().that().resideInAPackage("com.medusa.modules.inventory..")
+                .should().dependOnClassesThat(resideInAPackage("com.medusa.modules.warehouse..")
+                        .and(not(resideInAPackage("com.medusa.modules.warehouse.api.."))))
+                .check(CLASSES);
+        classes().that().resideInAPackage("com.medusa.modules.warehouse..")
+                .should().onlyDependOnClassesThat(not(resideInAPackage("com.medusa.modules.inventory..")))
+                .check(CLASSES);
+    }
+
+    @Test
+    void moduleApisHoldOnlyContractsAndJdkTypes() {
+        classes().that().resideInAPackage(MODULE_API)
+                .should().onlyDependOnClassesThat().resideInAnyPackage("java..", "com.medusa.contracts..", MODULE_API)
+                .allowEmptyShould(true)
+                .check(CLASSES);
+        noClasses().that().resideInAPackage(MODULE_API)
+                .should().beAnnotatedWith(Component.class).orShould().beAnnotatedWith(Service.class)
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    private static Set<String> modules() {
+        Set<String> modules = CLASSES.stream()
+                .map(JavaClass::getPackageName)
+                .map(MODULE::matcher)
+                .filter(Matcher::matches)
+                .map(matcher -> matcher.group(1))
+                .collect(Collectors.toSet());
+        assertThat(modules).contains("sample", "warehouse", "inventory");
+        return modules;
     }
 }

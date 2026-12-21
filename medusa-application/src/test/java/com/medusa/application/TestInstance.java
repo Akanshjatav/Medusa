@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.stream.Stream;
 import org.springframework.boot.SpringApplication;
@@ -27,6 +28,14 @@ final class TestInstance {
     }
 
     /** Extra arguments override the defaults given here. */
+    /**
+     * The test database. On a slow machine PostgreSQL can take more than the default minute to
+     * report it is ready, which failed whole test classes before any test ran.
+     */
+    static PostgreSQLContainer postgres() {
+        return new PostgreSQLContainer("postgres:18.7").withStartupTimeout(Duration.ofMinutes(5));
+    }
+
     static ConfigurableApplicationContext start(PostgreSQLContainer postgres, String... arguments) {
         return start(postgres, new Class<?>[0], arguments);
     }

@@ -1,0 +1,103 @@
+<app-page-header [title]="title()" [crumbs]="crumbs" />
+<section class="panel">
+  @if (!allowed()) {
+    <p class="muted">You do not have permission to do this.</p>
+  } @else {
+    <form class="form-page" [formGroup]="form" (ngSubmit)="submit(false)" novalidate>
+      <mat-form-field appearance="outline">
+        <mat-label>Warehouse</mat-label>
+        <mat-select formControlName="warehouseId">
+          @for (warehouse of warehouses() ?? []; track warehouse.id) {
+            <mat-option [value]="warehouse.id"
+              >{{ warehouse.code }} · {{ warehouse.name }}</mat-option
+            >
+          }
+        </mat-select>
+        @if (warehouses() === undefined) {
+          <mat-hint>You may not view warehouses, so none can be chosen here.</mat-hint>
+        }
+        <mat-error>Choose a warehouse.</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Reference</mat-label>
+        <input matInput formControlName="reference" autocomplete="off" />
+        <mat-hint>Optional, such as a delivery note number.</mat-hint>
+        <mat-error>Use at most 100 characters.</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>{{ adjusting() ? 'Reason' : 'Note' }}</mat-label>
+        <textarea matInput formControlName="note" rows="2"></textarea>
+        <mat-error>{{
+          adjusting()
+            ? 'Explain why stock is adjusted, in at most 2000 characters.'
+            : 'Use at most 2000 characters.'
+        }}</mat-error>
+      </mat-form-field>
+
+      <fieldset class="lines">
+        <legend>Products</legend>
+        @for (line of lines(); track line; let index = $index) {
+          <div class="line" [formGroup]="line.form">
+            <app-product-picker [control]="line.form.controls.product" [required]="true" />
+            @if (adjusting()) {
+              <mat-form-field appearance="outline">
+                <mat-label>Change</mat-label>
+                <mat-select formControlName="direction">
+                  <mat-option value="IN">Add</mat-option>
+                  <mat-option value="OUT">Remove</mat-option>
+                </mat-select>
+              </mat-form-field>
+            }
+            <mat-form-field appearance="outline">
+              <mat-label>Quantity</mat-label>
+              <input matInput formControlName="quantity" inputmode="decimal" autocomplete="off" />
+              @if (inBaseUnits(line); as total) {
+                <mat-hint
+                  >= {{ total | number: '1.0-4' }} {{ line.product()?.baseUnit?.code }}</mat-hint
+                >
+              }
+              <mat-error>Enter a number above 0 with at most 4 decimals.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Unit</mat-label>
+              <mat-select formControlName="unitId">
+                @for (unit of unitsOf(line); track unit.id) {
+                  <mat-option [value]="unit.id">{{ unit.code }}</mat-option>
+                }
+              </mat-select>
+              <mat-error>Choose a unit.</mat-error>
+            </mat-form-field>
+            @if (lines().length > 1) {
+              <button
+                matIconButton
+                type="button"
+                [attr.aria-label]="'Remove product ' + (index + 1)"
+                (click)="removeLine(index)"
+              >
+                <app-icon name="close" />
+              </button>
+            }
+          </div>
+        }
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="lines().length >= maxLines"
+          (click)="addLine()"
+        >
+          <app-icon name="add" />
+          Add product
+        </button>
+      </fieldset>
+
+      <p class="error" role="alert">{{ state.error() }}</p>
+      <div class="buttons">
+        <button matButton="filled" type="submit" [disabled]="state.busy()">{{ title() }}</button>
+        <button matButton="outlined" type="button" [disabled]="state.busy()" (click)="submit(true)">
+          Save as draft
+        </button>
+        <a matButton [routerLink]="stockUrl">Cancel</a>
+      </div>
+    </form>
+  }
+</section>

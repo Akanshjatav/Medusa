@@ -14,7 +14,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class MedusaApplicationIT {
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7");
+    static final PostgreSQLContainer POSTGRES = TestInstance.postgres();
 
     @Test
     void migratesCoreNamespaceOnFreshDatabaseAndOnRestart() {
@@ -24,7 +24,7 @@ class MedusaApplicationIT {
                 assertThat(tableExists(jdbc, "platform_metadata")).isTrue();
                 assertThat(tableExists(jdbc, "flyway_schema_history")).isFalse();
                 assertThat(jdbc.sql("select count(*) from flyway_schema_history_core where success")
-                        .query(Integer.class).single()).isEqualTo(5);
+                        .query(Integer.class).single()).isEqualTo(6);
             }
         }
     }

@@ -20,7 +20,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class IdentityBootstrapIT {
 
     @Container
-    final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.7");
+    final PostgreSQLContainer postgres = TestInstance.postgres();
 
     @Test
     void devProfileCreatesOneAdministratorAndLeavesItAloneOnRestart() {

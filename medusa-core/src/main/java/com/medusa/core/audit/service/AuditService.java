@@ -1,5 +1,7 @@
 package com.medusa.core.audit.service;
 
+import com.medusa.contracts.audit.AuditRecorder;
+import com.medusa.contracts.security.AuthenticatedUser;
 import com.medusa.core.audit.entity.AuditEvent;
 import com.medusa.core.audit.repository.AuditEventRepository;
 import com.medusa.core.common.correlation.CorrelationIdFilter;
@@ -11,9 +13,10 @@ import org.springframework.stereotype.Service;
 /**
  * Records sensitive actions. Events join the caller's transaction, so an action that is rolled
  * back leaves no event. Callers must never pass passwords, tokens, keys or unchecked user input.
+ * Modules reach it through {@link AuditRecorder}.
  */
 @Service
-public class AuditService {
+public class AuditService implements AuditRecorder {
 
     private static final int MAX_DETAIL = 500;
 
@@ -35,5 +38,10 @@ public class AuditService {
                 target,
                 detail != null && detail.length() > MAX_DETAIL ? detail.substring(0, MAX_DETAIL) : detail,
                 MDC.get(CorrelationIdFilter.MDC_KEY)));
+    }
+
+    @Override
+    public void record(AuthenticatedUser actor, String action, String target, String detail) {
+        record(action, actor.id(), actor.organizationId(), target, detail);
     }
 }

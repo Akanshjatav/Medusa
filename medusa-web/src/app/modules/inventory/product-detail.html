@@ -1,0 +1,110 @@
+@if (product(); as product) {
+  <app-page-header [title]="product.code + ' · ' + product.name" [crumbs]="crumbs">
+    <span status class="chip" [class.good]="product.active" [class.bad]="!product.active">{{
+      product.active ? 'Active' : 'Inactive'
+    }}</span>
+    @if (mayManage) {
+      <a matButton="outlined" [routerLink]="[url, product.id, 'edit']">Edit</a>
+      @if (product.active) {
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="deactivate(product)"
+        >
+          Deactivate
+        </button>
+      } @else {
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="change(product, 'activate')"
+        >
+          Activate
+        </button>
+      }
+    }
+  </app-page-header>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Code</dt>
+        <dd>{{ product.code }}</dd>
+      </div>
+      <div>
+        <dt>Name</dt>
+        <dd>{{ product.name }}</dd>
+      </div>
+      <div>
+        <dt>Status</dt>
+        <dd>
+          {{ product.active ? 'Active' : 'Inactive. It cannot be chosen for new work.' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Category</dt>
+        <dd>
+          @if (product.category; as category) {
+            <a [routerLink]="[categoriesUrl, category.id]"
+              >{{ category.code }} · {{ category.name }}</a
+            >
+          } @else {
+            None
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Base unit</dt>
+        <dd>{{ product.baseUnit.code }} · {{ product.baseUnit.name }}</dd>
+      </div>
+      <div>
+        <dt>Default warehouse</dt>
+        <dd>
+          @if (product.defaultWarehouse; as warehouse) {
+            {{ warehouse.code }} · {{ warehouse.name }}
+            @if (!warehouse.active) {
+              (inactive)
+            }
+          } @else {
+            None
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>
+          {{ product.createdAt | date: 'medium' }}
+          @if (product.createdBy === userId) {
+            by you
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Last changed</dt>
+        <dd>{{ product.updatedAt | date: 'medium' }}</dd>
+      </div>
+      <div class="wide">
+        <dt>Description</dt>
+        <dd>{{ product.description ?? 'No description.' }}</dd>
+      </div>
+      <div class="wide">
+        <dt>Other units</dt>
+        <dd>
+          @for (other of product.units; track other.unit.id) {
+            <div>1 {{ other.unit.code }} = {{ +other.factor }} {{ product.baseUnit.code }}</div>
+          } @empty {
+            None. Counted only in {{ product.baseUnit.code }}.
+          }
+        </dd>
+      </div>
+    </dl>
+  </section>
+} @else {
+  <app-page-header title="Product" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

@@ -36,7 +36,7 @@ class UserAdministrationIT {
     private static final String ROLES = "/api/v1/platform/roles";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7");
+    static final PostgreSQLContainer POSTGRES = TestInstance.postgres();
 
     private static ConfigurableApplicationContext app;
     private static JdbcClient jdbc;

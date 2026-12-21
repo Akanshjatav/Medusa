@@ -35,7 +35,7 @@ class SampleModuleIT {
     private static final String MODULE = "/api/v1/platform/modules/medusa-sample";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7");
+    static final PostgreSQLContainer POSTGRES = TestInstance.postgres();
 
     private static ConfigurableApplicationContext app;
     private static JdbcClient jdbc;

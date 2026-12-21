@@ -1,0 +1,65 @@
+<app-page-header title="Units of measure">
+  @if (mayManage) {
+    <a matButton="filled" [routerLink]="[url, 'new']">
+      <app-icon name="add" />
+      New unit
+    </a>
+  }
+</app-page-header>
+<section class="panel flush">
+  <div class="toolbar">
+    <app-search-box
+      label="Search code or name"
+      [value]="search()"
+      (search)="show({ search: $event })"
+    />
+    @if (units(); as units) {
+      <span>{{ units.totalItems }} {{ units.totalItems === 1 ? 'unit' : 'units' }}</span>
+    }
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (units(); as units) {
+    <table
+      mat-table
+      matSort
+      matSortDisableClear
+      [dataSource]="units.items"
+      [matSortActive]="sortColumn()"
+      [matSortDirection]="sortDirection()"
+      (matSortChange)="show({ sort: $event.active, direction: $event.direction || 'asc' })"
+    >
+      <ng-container matColumnDef="code">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
+        <td mat-cell *matCellDef="let unit">
+          <a class="record-link" [routerLink]="[url, unit.id]">{{ unit.code }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
+        <td mat-cell *matCellDef="let unit">{{ unit.name }}</td>
+      </ng-container>
+      <ng-container matColumnDef="decimalPlaces">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Decimal places</th>
+        <td mat-cell *matCellDef="let unit">
+          {{ unit.decimalPlaces || 'Whole numbers' }}
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!units.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages of units"
+      hidePageSize
+      [length]="units.totalItems"
+      [pageIndex]="units.page"
+      [pageSize]="units.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

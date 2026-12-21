@@ -7,6 +7,8 @@ medusa:
   development:
     organization-code: default
     organization-name: Default Organization
+    # Used only when the organization is first created. Business dates are "today" in this zone.
+    organization-time-zone: ${MEDUSA_DEV_TIME_ZONE:UTC}
     admin-username: admin
     admin-email: admin@medusa.local
     admin-password: ${MEDUSA_DEV_ADMIN_PASSWORD:medusa_dev_admin}

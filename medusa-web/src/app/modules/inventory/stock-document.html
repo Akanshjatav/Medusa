@@ -1,0 +1,131 @@
+@if (document(); as document) {
+  <app-page-header [title]="title()" [crumbs]="crumbs">
+    <app-stock-status status [of]="document.status" [reversed]="!!document.reversedById" />
+    @if (mayFinish()) {
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="cancel(document)"
+      >
+        Cancel draft
+      </button>
+      <button matButton="filled" type="button" [disabled]="state.busy()" (click)="post(document)">
+        Post
+      </button>
+    }
+    @if (mayReverse()) {
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="reverse(document)"
+      >
+        Reverse
+      </button>
+    }
+  </app-page-header>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  <section class="panel">
+    @if (document.status === 'DRAFT') {
+      <p class="muted">This is a draft. Stock does not change until it is posted.</p>
+    }
+    <dl class="fields">
+      <div>
+        <dt>Warehouse</dt>
+        <dd>
+          {{ document.warehouse.code }} · {{ document.warehouse.name
+          }}{{ document.warehouse.active ? '' : ' (inactive)' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Reference</dt>
+        <dd>{{ document.reference ?? 'None' }}</dd>
+      </div>
+      @if (document.postingDate) {
+        <div>
+          <dt>Posting date</dt>
+          <dd>{{ document.postingDate | date: 'mediumDate' }}</dd>
+        </div>
+      }
+      <div>
+        <dt>Created</dt>
+        <dd>
+          {{ document.createdAt | date: 'medium' }}
+          @if (document.createdBy === userId) {
+            by you
+          }
+        </dd>
+      </div>
+      @if (document.postedAt) {
+        <div>
+          <dt>Posted</dt>
+          <dd>
+            {{ document.postedAt | date: 'medium' }}
+            @if (document.postedBy === userId) {
+              by you
+            }
+          </dd>
+        </div>
+      }
+      @if (document.cancelledAt) {
+        <div>
+          <dt>Cancelled</dt>
+          <dd>
+            {{ document.cancelledAt | date: 'medium' }}
+            @if (document.cancelledBy === userId) {
+              by you
+            }
+          </dd>
+        </div>
+      }
+      @if (document.reversesId) {
+        <div>
+          <dt>Reverses</dt>
+          <dd><a [routerLink]="[url, document.reversesId]">View the original document</a></dd>
+        </div>
+      }
+      @if (document.reversedById) {
+        <div>
+          <dt>Reversed by</dt>
+          <dd><a [routerLink]="[url, document.reversedById]">View the reversal</a></dd>
+        </div>
+      }
+      <div class="wide">
+        <dt>
+          {{ document.type === 'ADJUSTMENT' || document.type === 'REVERSAL' ? 'Reason' : 'Note' }}
+        </dt>
+        <dd>{{ document.note ?? 'None' }}</dd>
+      </div>
+    </dl>
+  </section>
+  <section class="panel flush lines">
+    <table mat-table [dataSource]="document.lines">
+      <ng-container matColumnDef="product">
+        <th mat-header-cell *matHeaderCellDef>Product</th>
+        <td mat-cell *matCellDef="let line">{{ line.product.code }} · {{ line.product.name }}</td>
+      </ng-container>
+      <ng-container matColumnDef="quantity">
+        <th mat-header-cell *matHeaderCellDef>Entered</th>
+        <td mat-cell *matCellDef="let line">
+          {{ line.quantity | number: '1.0-4' }} {{ line.unit.code }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="change">
+        <th mat-header-cell *matHeaderCellDef>Stock change</th>
+        <td mat-cell *matCellDef="let line">
+          {{ line.direction === 'IN' ? '+' : '-' }}{{ line.baseQuantity | number: '1.0-4' }}
+          {{ line.baseUnit.code }}
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+  </section>
+} @else {
+  <app-page-header title="Stock document" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

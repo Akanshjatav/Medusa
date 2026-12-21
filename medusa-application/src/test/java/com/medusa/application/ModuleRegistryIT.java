@@ -31,7 +31,7 @@ class ModuleRegistryIT {
     private static final String MODULES = "/api/v1/platform/modules";
 
     @Container
-    final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.7");
+    final PostgreSQLContainer postgres = TestInstance.postgres();
 
     @Test
     void installedModulesAreRegisteredOnceAndStartInactive() throws Exception {
@@ -41,14 +41,17 @@ class ModuleRegistryIT {
                 JsonNode modules = json(get(app, MODULES, admin));
 
                 assertThat(modules.valueStream().map(module -> module.get("id").asString()))
-                        .containsExactly("medusa-sample", "test-catalog", "test-incomplete", "test-orders");
+                        .containsExactly("medusa-inventory", "medusa-sample", "medusa-warehouse",
+                                "test-catalog", "test-incomplete", "test-orders");
                 assertThat(modules.valueStream().map(ModuleRegistryIT::state))
                         .containsOnly("REGISTERED INACTIVE");
-                assertThat(modules.get(3).get("dependencies").get(0).asString()).isEqualTo("test-catalog");
+                assertThat(modules.get(5).get("dependencies").get(0).asString()).isEqualTo("test-catalog");
                 assertThat(json(get(app, "/api/v1/auth/me", admin)).get("permissions").toString())
                         .contains("catalog.item.read");
                 assertThat(events(app)).containsExactly(
+                        "module.registered medusa-inventory",
                         "module.registered medusa-sample",
+                        "module.registered medusa-warehouse",
                         "module.registered test-catalog",
                         "module.registered test-incomplete",
                         "module.registered test-orders");
@@ -95,7 +98,7 @@ class ModuleRegistryIT {
         try (ConfigurableApplicationContext app = start(TestModules.OrdersWithoutCatalog.class)) {
             assertThat(states(app)).containsEntry("test-catalog", "MISSING INACTIVE")
                     .containsEntry("test-orders", "REGISTERED INACTIVE");
-            assertThat(json(get(app, MODULES, token(app))).get(3).get("version").asString()).isEqualTo("2.0.0");
+            assertThat(json(get(app, MODULES, token(app))).get(5).get("version").asString()).isEqualTo("2.0.0");
             assertProblem(change(app, token(app), "test-catalog", "activate"), 409, "MODULE_NOT_INSTALLED");
             assertThat(events(app)).endsWith(
                     "module.deactivated test-catalog", "module.deactivated test-orders");

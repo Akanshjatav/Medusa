@@ -40,7 +40,7 @@ class ConfigurationIT {
     private static final String SETTINGS = "/api/v1/platform/configurations/" + ConfigurableModule.ID;
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7");
+    static final PostgreSQLContainer POSTGRES = TestInstance.postgres();
 
     private static ConfigurableApplicationContext app;
     private static ConfigurationReader reader;

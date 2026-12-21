@@ -16,7 +16,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class ModuleMigrationIT {
 
     @Container
-    final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.7");
+    final PostgreSQLContainer postgres = TestInstance.postgres();
 
     @Test
     void coreAndModulesEachHaveTheirOwnV1AndHistory() {

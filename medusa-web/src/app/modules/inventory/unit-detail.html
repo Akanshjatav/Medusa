@@ -1,0 +1,48 @@
+@if (unit(); as unit) {
+  <app-page-header [title]="unit.code + ' · ' + unit.name" [crumbs]="crumbs">
+    @if (mayManage) {
+      <a matButton="outlined" [routerLink]="[url, unit.id, 'edit']">Edit</a>
+    }
+  </app-page-header>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Code</dt>
+        <dd>{{ unit.code }}</dd>
+      </div>
+      <div>
+        <dt>Name</dt>
+        <dd>{{ unit.name }}</dd>
+      </div>
+      <div>
+        <dt>Decimal places</dt>
+        <dd>
+          @if (unit.decimalPlaces) {
+            Up to {{ unit.decimalPlaces }}
+          } @else {
+            None. Quantities are whole numbers.
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>
+          {{ unit.createdAt | date: 'medium' }}
+          @if (unit.createdBy === userId) {
+            by you
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Last changed</dt>
+        <dd>{{ unit.updatedAt | date: 'medium' }}</dd>
+      </div>
+    </dl>
+  </section>
+} @else {
+  <app-page-header title="Unit of measure" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

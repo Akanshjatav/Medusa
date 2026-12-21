@@ -1,0 +1,74 @@
+<app-page-header title="Movements" />
+<section class="panel flush">
+  <div class="toolbar filters">
+    <app-stock-filters [product]="product()" [warehouse]="warehouse()" (changed)="show($event)" />
+    <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic" floatLabel="always">
+      <mat-label>From</mat-label>
+      <input
+        matInput
+        type="date"
+        [value]="from()"
+        (change)="show({ from: $any($event.target).value })"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="date" subscriptSizing="dynamic" floatLabel="always">
+      <mat-label>To</mat-label>
+      <input
+        matInput
+        type="date"
+        [value]="to()"
+        (change)="show({ to: $any($event.target).value })"
+      />
+    </mat-form-field>
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (movements(); as movements) {
+    <table mat-table [dataSource]="movements.items">
+      <ng-container matColumnDef="postingDate">
+        <th mat-header-cell *matHeaderCellDef>Posting date</th>
+        <td mat-cell *matCellDef="let movement">{{ movement.postingDate | date: 'mediumDate' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="product">
+        <th mat-header-cell *matHeaderCellDef>Product</th>
+        <td mat-cell *matCellDef="let movement">
+          {{ movement.product.code }} · {{ movement.product.name }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="warehouse">
+        <th mat-header-cell *matHeaderCellDef>Warehouse</th>
+        <td mat-cell *matCellDef="let movement">{{ movement.warehouse.code }}</td>
+      </ng-container>
+      <ng-container matColumnDef="quantity">
+        <th mat-header-cell *matHeaderCellDef>Change</th>
+        <td mat-cell *matCellDef="let movement">
+          {{ movement.quantity > 0 ? '+' : '' }}{{ movement.quantity | number: '1.0-4' }}
+          {{ movement.unit.code }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="document">
+        <th mat-header-cell *matHeaderCellDef>Document</th>
+        <td mat-cell *matCellDef="let movement">
+          <a class="record-link" [routerLink]="[documentsUrl, movement.documentId]">{{
+            typeLabels[movement.documentType]
+          }}</a>
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!movements.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages of movements"
+      hidePageSize
+      [length]="movements.totalItems"
+      [pageIndex]="movements.page"
+      [pageSize]="movements.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

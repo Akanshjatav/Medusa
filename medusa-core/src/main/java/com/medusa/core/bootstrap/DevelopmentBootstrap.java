@@ -10,6 +10,7 @@ import com.medusa.core.users.entity.UserRole;
 import com.medusa.core.users.repository.UserOrganizationRepository;
 import com.medusa.core.users.repository.UserRepository;
 import com.medusa.core.users.repository.UserRoleRepository;
+import java.time.ZoneId;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -62,7 +63,8 @@ class DevelopmentBootstrap implements ApplicationRunner {
         }
         Organization organization = organizations.findByCode(properties.organizationCode())
                 .orElseGet(() -> organizations.save(
-                        new Organization(properties.organizationCode(), properties.organizationName())));
+                        new Organization(properties.organizationCode(), properties.organizationName(),
+                                ZoneId.of(properties.organizationTimeZone()))));
         User administrator = users.save(new User(
                 properties.adminUsername(),
                 properties.adminEmail(),

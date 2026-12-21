@@ -1,0 +1,35 @@
+<app-page-header
+  [title]="id() ? 'Edit ' + (editing()?.code ?? 'warehouse') : 'New warehouse'"
+  [crumbs]="crumbs()"
+/>
+<section class="panel">
+  <form class="form-page" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <mat-form-field appearance="outline">
+      <mat-label>Code</mat-label>
+      <input matInput formControlName="code" autocomplete="off" />
+      @if (id()) {
+        <mat-hint>The code cannot be changed.</mat-hint>
+      } @else {
+        <mat-hint>Short and permanent, such as MAIN or DEL-01. Saved in capitals.</mat-hint>
+      }
+      <mat-error>Use up to 20 letters, digits, - or _, starting with a letter or digit.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" autocomplete="off" />
+      <mat-error>Enter a name of at most 200 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Description</mat-label>
+      <textarea matInput formControlName="description" rows="5"></textarea>
+      <mat-error>Use at most 2000 characters.</mat-error>
+    </mat-form-field>
+    <p class="error" role="alert">{{ state.error() }}</p>
+    <div class="buttons">
+      <button matButton="filled" type="submit" [disabled]="state.busy() || (id() && !editing())">
+        {{ id() ? 'Save changes' : 'Create warehouse' }}
+      </button>
+      <a matButton [routerLink]="cancelUrl()">Cancel</a>
+    </div>
+  </form>
+</section>

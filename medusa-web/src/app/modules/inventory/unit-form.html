@@ -1,0 +1,43 @@
+<app-page-header
+  [title]="id() ? 'Edit ' + (editing()?.code ?? 'unit') : 'New unit of measure'"
+  [crumbs]="crumbs()"
+/>
+<section class="panel">
+  <form class="form-page" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <mat-form-field appearance="outline">
+      <mat-label>Code</mat-label>
+      <input matInput formControlName="code" autocomplete="off" />
+      @if (id()) {
+        <mat-hint>The code cannot be changed.</mat-hint>
+      } @else {
+        <mat-hint>Short and permanent, such as PCS or KG. Saved in capitals.</mat-hint>
+      }
+      <mat-error>Use up to 20 letters, digits, - or _, starting with a letter or digit.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" autocomplete="off" />
+      <mat-error>Enter a name of at most 100 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Decimal places</mat-label>
+      <mat-select formControlName="decimalPlaces">
+        @for (place of places; track place) {
+          <mat-option [value]="place">{{ place || 'None, whole numbers' }}</mat-option>
+        }
+      </mat-select>
+      @if (id()) {
+        <mat-hint>Cannot be changed, because stock is counted with it.</mat-hint>
+      } @else {
+        <mat-hint>How exact a quantity may be. Cannot be changed later.</mat-hint>
+      }
+    </mat-form-field>
+    <p class="error" role="alert">{{ state.error() }}</p>
+    <div class="buttons">
+      <button matButton="filled" type="submit" [disabled]="state.busy() || (id() && !editing())">
+        {{ id() ? 'Save changes' : 'Create unit' }}
+      </button>
+      <a matButton [routerLink]="cancelUrl()">Cancel</a>
+    </div>
+  </form>
+</section>

@@ -1,0 +1,71 @@
+@if (warehouse(); as warehouse) {
+  <app-page-header [title]="warehouse.code + ' · ' + warehouse.name" [crumbs]="crumbs">
+    <span status class="chip" [class.good]="warehouse.active" [class.bad]="!warehouse.active">{{
+      warehouse.active ? 'Active' : 'Inactive'
+    }}</span>
+    @if (mayManage) {
+      <a matButton="outlined" [routerLink]="[url, warehouse.id, 'edit']">Edit</a>
+      @if (warehouse.active) {
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="deactivate(warehouse)"
+        >
+          Deactivate
+        </button>
+      } @else {
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="change(warehouse, 'activate')"
+        >
+          Activate
+        </button>
+      }
+    }
+  </app-page-header>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Code</dt>
+        <dd>{{ warehouse.code }}</dd>
+      </div>
+      <div>
+        <dt>Name</dt>
+        <dd>{{ warehouse.name }}</dd>
+      </div>
+      <div>
+        <dt>Status</dt>
+        <dd>
+          {{ warehouse.active ? 'Active' : 'Inactive. It cannot be chosen for new work.' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>
+          {{ warehouse.createdAt | date: 'medium' }}
+          @if (warehouse.createdBy === userId) {
+            by you
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Last changed</dt>
+        <dd>{{ warehouse.updatedAt | date: 'medium' }}</dd>
+      </div>
+      <div class="wide">
+        <dt>Description</dt>
+        <dd>{{ warehouse.description ?? 'No description.' }}</dd>
+      </div>
+    </dl>
+  </section>
+} @else {
+  <app-page-header title="Warehouse" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}
