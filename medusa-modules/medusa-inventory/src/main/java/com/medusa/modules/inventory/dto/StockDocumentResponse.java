@@ -11,14 +11,16 @@ import java.util.UUID;
  * Posting and cancellation fields are null until that happens.
  *
  * @param reversesId on a reversal, the document it undoes
- * @param reversedById the reversal that undid this document, or null
+ * @param reversedByIds the reversals of this document, oldest first
+ * @param reversed true when they have undone it completely
  */
 public record StockDocumentResponse(
         UUID id,
         StockDocumentType type,
         StockDocumentStatus status,
         UUID reversesId,
-        UUID reversedById,
+        List<UUID> reversedByIds,
+        boolean reversed,
         WarehouseReference warehouse,
         String reference,
         String note,

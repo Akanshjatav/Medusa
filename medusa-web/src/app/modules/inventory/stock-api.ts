@@ -83,8 +83,10 @@ export interface StockDocumentListItem {
   readonly id: string;
   readonly type: DocumentType;
   readonly status: DocumentStatus;
-  /** Whether a reversal has undone it. Its status stays POSTED. */
+  /** Whether reversals have undone it completely. Its status stays POSTED. */
   readonly reversed: boolean;
+  /** Whether they have undone only a part of it. */
+  readonly partlyReversed: boolean;
   readonly warehouse: WarehouseReference;
   readonly reference: string | null;
   readonly postingDate: string | null;
@@ -102,6 +104,8 @@ export interface StockDocumentLine {
   readonly unit: UnitReference;
   readonly baseQuantity: number;
   readonly baseUnit: UnitReference;
+  /** How much of `baseQuantity` reversals have undone. */
+  readonly reversedQuantity: number;
 }
 
 export interface StockDocument {
@@ -110,8 +114,10 @@ export interface StockDocument {
   readonly status: DocumentStatus;
   /** On a reversal, the document it undoes. */
   readonly reversesId: string | null;
-  /** The reversal that undid this document. */
-  readonly reversedById: string | null;
+  /** The reversals of this document, oldest first. */
+  readonly reversedByIds: readonly string[];
+  /** Whether they have undone it completely. */
+  readonly reversed: boolean;
   readonly warehouse: WarehouseReference;
   readonly reference: string | null;
   readonly note: string | null;
@@ -123,6 +129,22 @@ export interface StockDocument {
   readonly createdAt: string;
   readonly createdBy: string;
   readonly lines: readonly StockDocumentLine[];
+}
+
+/** Such as "Receipt · DN-1042". */
+export function documentTitle(document: StockDocument): string {
+  const label = TYPE_LABELS[document.type];
+  return document.reference ? `${label} · ${document.reference}` : label;
+}
+
+/** Whether anything on the document can still be reversed. */
+export function canBeReversed(document: StockDocument): boolean {
+  return document.status === 'POSTED' && document.type !== 'REVERSAL' && !document.reversed;
+}
+
+/** In the base unit, rounded to the 4 decimals that the backend stores. */
+export function leftToReverse(line: StockDocumentLine): number {
+  return Math.round((line.baseQuantity - line.reversedQuantity) * 10_000) / 10_000;
 }
 
 /** Which permission a draft of each type needs to be posted or cancelled. */
@@ -208,9 +230,14 @@ export class StockApi {
     return this.send(`${this.at(id)}/${operation}`, key, null);
   }
 
-  /** Returns the new document that undoes the given one. */
-  reverse(id: string, key: string, note: string): Promise<StockDocument> {
-    return this.send(`${this.at(id)}/reverse`, key, { note });
+  /** Returns the new document that undoes the given lines. Quantities are in the base unit. */
+  reverse(
+    id: string,
+    key: string,
+    note: string,
+    lines: readonly { readonly lineNumber: number; readonly quantity: string }[],
+  ): Promise<StockDocument> {
+    return this.send(`${this.at(id)}/reverse`, key, { note, lines });
   }
 
   /** Compares all stock totals with their movements. Changes nothing. */

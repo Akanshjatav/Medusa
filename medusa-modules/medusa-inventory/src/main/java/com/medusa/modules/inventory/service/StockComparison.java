@@ -75,15 +75,10 @@ class StockComparison {
     }
 
     /** The sum of all committed movements of one stock. */
-    BigDecimal ledgerTotal(UUID organizationId, UUID productId, UUID warehouseId, UUID locationId) {
-        return jdbc.sql("""
-                select coalesce(sum(quantity), 0) from inventory_stock_movements
-                where organization_id = :organization and product_id = :product and warehouse_id = :warehouse
-                  and location_id is not distinct from cast(:location as uuid)""")
-                .param("organization", organizationId)
-                .param("product", productId)
-                .param("warehouse", warehouseId)
-                .param("location", locationId)
+    BigDecimal ledgerTotal(StockIdentity stock) {
+        return jdbc.sql("select coalesce(sum(quantity), 0) from inventory_stock_movements where "
+                        + StockIdentity.MATCHES)
+                .params(stock.params())
                 .query(BigDecimal.class).single();
     }
 

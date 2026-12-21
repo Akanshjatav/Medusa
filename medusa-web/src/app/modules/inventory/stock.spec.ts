@@ -33,7 +33,8 @@ const RECEIPT = {
   type: 'RECEIPT',
   status: 'POSTED',
   reversesId: null,
-  reversedById: null,
+  reversedByIds: [] as string[],
+  reversed: false,
   warehouse: MAIN,
   reference: 'DN-1042',
   note: null,
@@ -53,6 +54,7 @@ const RECEIPT = {
       unit: BOX,
       baseQuantity: 24,
       baseUnit: PCS,
+      reversedQuantity: 0,
     },
   ],
 };
@@ -336,32 +338,98 @@ describe('the stock pages', () => {
     const query = `${DOCUMENTS}?page=0&size=20&sort=createdAt&direction=desc`;
     await open('stock-documents');
     (await request(WAREHOUSES)).flush(page([MAIN]));
-    (await request(query)).flush(page([{ ...RECEIPT, reversed: true }]));
-    await shows('Reversed');
+    (await request(query)).flush(
+      page([
+        { ...RECEIPT, reversed: true, partlyReversed: false },
+        { ...RECEIPT, id: 'd3', partlyReversed: true },
+      ]),
+    );
+    await shows('Partly reversed');
+    expect(Array.from(document.querySelectorAll('.chip.bad'), (c) => c.textContent)).toEqual([
+      'Reversed',
+      'Partly reversed',
+    ]);
     await click('Draft');
     (await request(`${query}&status=DRAFT`)).flush(page([]));
     await shows('No stock documents match these filters.');
   });
 
-  it('reverses a document with a reason and opens the reversal', async () => {
-    await openDocument(RECEIPT);
+  it('reverses chosen quantities with a reason and opens the reversal', async () => {
+    const saw = { ...HAMMER_ITEM, id: 'p2', code: 'SAW-02', name: 'Hand saw' };
+    const line = RECEIPT.lines[0];
+    const receipt = {
+      ...RECEIPT,
+      reversedByIds: ['d8', 'd9'],
+      lines: [
+        { ...line, reversedQuantity: 7 },
+        { ...line, lineNumber: 2, product: saw, quantity: 5, unit: PCS, baseQuantity: 5 },
+        { ...line, lineNumber: 3, reversedQuantity: 24 },
+      ],
+    };
+    await openDocument(receipt);
     expect(text()).toContain('2 BOX');
     expect(text()).toContain('+24 PCS');
+    expect(text()).toContain('Partly reversed');
+    expect(text()).toContain('7 PCS');
+    expect(link('Reversal 2')!.getAttribute('href')).toBe('/apps/inventory/stock-documents/d9');
+
+    link('Reverse')!.click();
+    await navigation();
+    (await request(`${DOCUMENTS}/d1`)).flush(receipt);
+    await shows('Reverse receipt');
+    await stable();
+    // The third line is reversed already, so only two are offered, filled in with what is left.
+    const fields = () => Array.from(document.querySelectorAll<HTMLInputElement>('.lines input'));
+    expect(fields().map((field) => field.value)).toEqual(['17', '5']);
+
     await click('Reverse');
-    await shows('Reverse this receipt?');
+    await shows('Explain why it is reversed');
+    type('app-stock-reverse textarea', ' Wrong quantity ');
+    for (const wrong of ['18', '1.5', '-1', '']) {
+      type('.lines input', wrong);
+      await click('Reverse');
+      await shows('Enter 0 to 17, whole numbers only.');
+    }
+    type('.lines input', '0');
+    type('.lines tr:nth-child(2) input', '0');
     await click('Reverse');
-    await shows('Enter a reason');
-    type('app-reason-dialog textarea', ' Wrong supplier ');
+    await shows('Enter a quantity above 0 for at least one product.');
+
+    type('.lines input', ' 10 ');
+    await click('Reverse');
+    const refused = await request(`${DOCUMENTS}/d1/reverse`);
+    expect(refused.request.body).toEqual({
+      note: 'Wrong quantity',
+      lines: [{ lineNumber: 1, quantity: '10' }],
+    });
+    refused.flush(
+      { code: 'UNPROCESSABLE_CONTENT', detail: 'Not enough stock of HAM-01.' },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
+    await shows('Not enough stock of HAM-01.');
     await click('Reverse');
     const sent = await request(`${DOCUMENTS}/d1/reverse`);
-    expect(sent.request.body).toEqual({ note: 'Wrong supplier' });
-    expect(sent.request.headers.has('Idempotency-Key')).toBe(true);
+    expect(sent.request.headers.get('Idempotency-Key')).toBe(
+      refused.request.headers.get('Idempotency-Key'),
+    );
     const reversal = { ...RECEIPT, id: 'd2', type: 'REVERSAL', reference: null, reversesId: 'd1' };
     sent.flush(reversal);
     await navigation();
     (await request(`${DOCUMENTS}/d2`)).flush(reversal);
     await shows('View the original document');
+    expect(link('Reverse')).toBeUndefined();
+  });
+
+  it('offers no reversal when nothing is left or the user may not', async () => {
+    await open('stock-documents/d1/reverse');
+    (await request(`${DOCUMENTS}/d1`)).flush({ ...RECEIPT, reversed: true });
+    await shows('Nothing on this document can be reversed.');
     expect(buttons('Reverse')).toHaveLength(0);
+  });
+
+  it('refuses the reverse page without the permission', async () => {
+    await open('stock-documents/d1/reverse', READ);
+    await shows('You do not have permission to do this.');
   });
 
   it('posts a draft, or cancels it after confirmation', async () => {
@@ -377,7 +445,7 @@ describe('the stock pages', () => {
     await shows('This document is already posted.');
     await click('Post');
     (await request(`${DOCUMENTS}/d1/post`)).flush(RECEIPT);
-    await vi.waitFor(() => expect(buttons('Reverse')).toHaveLength(1));
+    await vi.waitFor(() => expect(link('Reverse')).toBeDefined());
   });
 
   it('checks stock totals, and repairs one with a reason', async () => {
@@ -431,7 +499,7 @@ describe('the stock pages', () => {
 
   it('offers no changes to a user who may only read', async () => {
     await openDocument(RECEIPT, READ);
-    expect(buttons('Reverse')).toHaveLength(0);
+    expect(link('Reverse')).toBeUndefined();
     const done = harness.navigateByUrl('/apps/inventory/stock');
     await navigation();
     await done;

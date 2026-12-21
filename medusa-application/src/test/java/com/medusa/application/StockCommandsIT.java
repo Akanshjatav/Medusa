@@ -8,6 +8,7 @@ import static com.medusa.application.TestApi.json;
 import static com.medusa.application.TestApi.token;
 import static com.medusa.application.TestInstance.createRole;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.net.http.HttpRequest;
@@ -215,7 +216,9 @@ class StockCommandsIT {
 
         JsonNode original = json(get(app, API + "stock-documents/" + receipt, admin));
         assertThat(original.get("status").asString()).isEqualTo("POSTED");
-        assertThat(original.get("reversedById").asString()).isEqualTo(reversal.get("id").asString());
+        assertThat(original.get("reversed").asBoolean()).isTrue();
+        assertThat(original.get("reversedByIds").valueStream().map(JsonNode::asString))
+                .containsExactly(reversal.get("id").asString());
         JsonNode list = json(get(app, API + "stock-documents?type=RECEIPT", admin));
         assertThat(list.get("items").get(0).get("reversed").asBoolean()).isTrue();
 
@@ -243,6 +246,78 @@ class StockCommandsIT {
         String draft = ok(command("receipts", key(), draft(line(hammer, pcs, "1"))), 201).get("id").asString();
         assertProblem(command("stock-documents/" + draft + "/reverse", key(), Map.of("note", "Draft")), 409, "CONFLICT");
         assertLedgerEqualsBalances();
+    }
+
+    @Test
+    void aDocumentCanBeReversedInPartsButNeverByMoreThanItMoved() throws Exception {
+        String receipt = ok(command("receipts", key(), move(line(hammer, box, "2"), line(saw, pcs, "5"))), 201)
+                .get("id").asString();
+        ok(command("issues", key(), move(line(saw, pcs, "5"))), 201);
+        String reverse = "stock-documents/" + receipt + "/reverse";
+        // The saws are used, so the whole receipt cannot be reversed any more.
+        assertProblem(command(reverse, key(), Map.of("note", "All")), 422, "UNPROCESSABLE_CONTENT");
+
+        String key = key();
+        JsonNode part = ok(command(reverse, key, reversal(part(1, "7"))), 201);
+        assertThat(part.get("lines").size()).isEqualTo(1);
+        assertThat(part.get("lines").get(0).get("lineNumber").asInt()).isEqualTo(1);
+        assertThat(part.get("lines").get(0).get("unit").get("code").asString()).isEqualTo("PCS");
+        assertThat(part.get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("7");
+        assertThat(onHand(hammer)).isEqualByComparingTo("17");
+        assertThat(ok(command(reverse, key, reversal(part(1, "7.0"))), 201).get("id")).isEqualTo(part.get("id"));
+        assertProblem(command(reverse, key, reversal(part(1, "8"))), 409, "CONFLICT");
+        JsonNode original = json(get(app, API + "stock-documents/" + receipt, admin));
+        assertThat(original.get("reversed").asBoolean()).isFalse();
+        assertThat(original.get("lines").get(0).get("reversedQuantity").decimalValue()).isEqualByComparingTo("7");
+        assertThat(original.get("lines").get(1).get("reversedQuantity").decimalValue()).isEqualByComparingTo("0");
+        JsonNode listed = json(get(app, API + "stock-documents?type=RECEIPT", admin)).get("items").get(0);
+        assertThat(listed.get("reversed").asBoolean()).isFalse();
+        assertThat(listed.get("partlyReversed").asBoolean()).isTrue();
+
+        assertThat(command(reverse, key(), reversal(part(1, "18"))).body()).contains("only 17 PCS can still be reversed");
+        for (Object wrong : List.of(List.of(part(3, "1")), List.of(part(1, "1"), part(1, "1")), List.of(part(1, "0.5")))) {
+            assertProblem(command(reverse, key(), Map.of("note", "Wrong", "lines", wrong)), 422, "UNPROCESSABLE_CONTENT");
+        }
+        for (Object invalid : List.of(List.of(), List.of(part(1, "0")), List.of(Map.of("lineNumber", 1)))) {
+            assertProblem(command(reverse, key(), Map.of("note", "Wrong", "lines", invalid)), 400, "VALIDATION_FAILED");
+        }
+
+        // Eight people take back 5 of the 17 that are left: three can.
+        List<HttpResponse<String>> answers = together(8, i -> () -> command(reverse, key(), reversal(part(1, "5"))));
+        assertThat(answers.stream().map(HttpResponse::statusCode).filter(status -> status == 201)).hasSize(3);
+        assertThat(answers.stream().map(HttpResponse::statusCode).filter(status -> status == 422)).hasSize(5);
+        assertThat(onHand(hammer)).isEqualByComparingTo("2");
+
+        // Without lines, the rest is reversed: 2 hammers, and the saws once they are back.
+        ok(command("receipts", key(), move(line(saw, pcs, "5"))), 201);
+        assertThat(ok(command(reverse, key(), Map.of("note", "Rest")), 201).get("lines").size()).isEqualTo(2);
+        assertThat(onHand(hammer)).isEqualByComparingTo("0");
+        assertThat(onHand(saw)).isEqualByComparingTo("0");
+        original = json(get(app, API + "stock-documents/" + receipt, admin));
+        assertThat(original.get("reversed").asBoolean()).isTrue();
+        assertThat(original.get("reversedByIds").size()).isEqualTo(5);
+        assertProblem(command(reverse, key(), reversal(part(1, "1"))), 409, "CONFLICT");
+        assertLedgerEqualsBalances();
+
+        // The database refuses it as well, for a program that bypasses the module.
+        assertThatThrownBy(() -> jdbc.sql("""
+                with reversal as (
+                    insert into inventory_stock_documents
+                        (id, organization_id, type, status, warehouse_id, reverses_id, created_at, updated_at,
+                         created_by, version)
+                    select gen_random_uuid(), organization_id, 'REVERSAL', 'DRAFT', warehouse_id, id, now(), now(),
+                           created_by, 0
+                    from inventory_stock_documents where id = :receipt
+                    returning id)
+                select id from reversal""").param("receipt", UUID.fromString(receipt)).query(UUID.class)
+                .optional().ifPresent(id -> jdbc.sql("""
+                        insert into inventory_stock_document_lines
+                            (id, document_id, organization_id, line_number, product_id, unit_id, quantity,
+                             base_quantity, direction, reverses_line_id)
+                        select gen_random_uuid(), :id, organization_id, 1, product_id, unit_id, 1, 1, -direction, id
+                        from inventory_stock_document_lines where document_id = :receipt and line_number = 1""")
+                        .param("id", id).param("receipt", UUID.fromString(receipt)).update()))
+                .hasMessageContaining("cannot be reversed by more than it moved");
     }
 
     @Test
@@ -354,6 +429,14 @@ class StockCommandsIT {
 
     private Map<String, Object> adjust(String product, String quantity, String direction) {
         return Map.of("productId", product, "unitId", pcs, "quantity", new BigDecimal(quantity), "direction", direction);
+    }
+
+    private static Map<String, Object> reversal(Object... parts) {
+        return Map.of("note", "Part", "lines", List.of(parts));
+    }
+
+    private static Map<String, Object> part(int lineNumber, String quantity) {
+        return Map.of("lineNumber", lineNumber, "quantity", new BigDecimal(quantity));
     }
 
     private static BigDecimal onHand(String product) {

@@ -101,11 +101,12 @@ public class StockCheckService {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         UUID warehouse = request.warehouseId();
         UUID location = request.locationId();
-        balances.ensure(organization, product.getId(), warehouse, location, now);
-        BigDecimal recorded = balances.lock(organization, product.getId(), warehouse, location);
+        StockIdentity stock = new StockIdentity(organization, product.getId(), warehouse, location);
+        balances.ensure(stock, now);
+        BigDecimal recorded = balances.lock(stock);
         // Read after the lock. A posting that is not finished yet waits for this total and then adds
         // its own change to the repaired one.
-        BigDecimal expected = comparison.ledgerTotal(organization, product.getId(), warehouse, location);
+        BigDecimal expected = comparison.ledgerTotal(stock);
         if (recorded.compareTo(expected) == 0) {
             throw conflict("This stock total already matches its movements.");
         }
@@ -116,7 +117,7 @@ public class StockCheckService {
             throw conflict("The movements of " + product.getCode()
                     + " add up to less than zero, so repairing the total cannot fix this.");
         }
-        balances.set(organization, product.getId(), warehouse, location, expected, now);
+        balances.set(stock, expected, now);
         audit.record(caller, "inventory.stock-total.repaired", "product:" + product.getId(),
                 "warehouse " + warehouse + (location == null ? "" : ", location " + location) + ": "
                         + plain(recorded) + " to " + plain(expected) + ". " + request.reason().strip());

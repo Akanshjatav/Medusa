@@ -7,6 +7,7 @@ import com.medusa.modules.inventory.domain.NewStockDocument;
 import com.medusa.modules.inventory.domain.NewStockLine;
 import com.medusa.modules.inventory.domain.Quantities;
 import com.medusa.modules.inventory.domain.QuantityNotAllowedException;
+import com.medusa.modules.inventory.domain.ReverseStockLine;
 import com.medusa.modules.inventory.domain.StockDirection;
 import com.medusa.modules.inventory.domain.StockDocumentStatus;
 import com.medusa.modules.inventory.domain.StockDocumentType;
@@ -17,6 +18,7 @@ import com.medusa.modules.inventory.entity.StockDocumentLine;
 import com.medusa.modules.inventory.entity.StockMovement;
 import com.medusa.modules.inventory.entity.UnitOfMeasure;
 import com.medusa.modules.inventory.repository.ProductRepository;
+import com.medusa.modules.inventory.repository.QuantityById;
 import com.medusa.modules.inventory.repository.StockDocumentLineRepository;
 import com.medusa.modules.inventory.repository.StockDocumentRepository;
 import com.medusa.modules.inventory.repository.StockMovementRepository;
@@ -28,11 +30,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -140,20 +143,19 @@ public class StockPostingService {
 
         // One change per stock, in a fixed order, so an adjustment that adds and removes the same
         // product is judged by its total and concurrent postings lock rows in the same order.
-        Map<StockKey, BigDecimal> changes = new TreeMap<>();
+        Map<StockIdentity, BigDecimal> changes = new TreeMap<>();
         for (StockDocumentLine line : documentLines) {
             movements.save(new StockMovement(document, line));
-            changes.merge(new StockKey(line.getProductId(), line.getLocationId()), line.signedBaseQuantity(),
-                    BigDecimal::add);
+            changes.merge(new StockIdentity(organization, line.getProductId(), document.getWarehouseId(),
+                    line.getLocationId()), line.signedBaseQuantity(), BigDecimal::add);
         }
         movements.flush();
-        UUID warehouse = document.getWarehouseId();
-        for (StockKey key : changes.keySet()) {
-            balances.ensure(organization, key.productId(), warehouse, key.locationId(), now);
+        for (StockIdentity key : changes.keySet()) {
+            balances.ensure(key, now);
         }
-        Map<StockKey, BigDecimal> onHand = new TreeMap<>();
-        for (StockKey key : changes.keySet()) {
-            onHand.put(key, balances.lock(organization, key.productId(), warehouse, key.locationId()));
+        Map<StockIdentity, BigDecimal> onHand = new TreeMap<>();
+        for (StockIdentity key : changes.keySet()) {
+            onHand.put(key, balances.lock(key));
         }
         changes.forEach((key, change) -> {
             BigDecimal result = onHand.get(key).add(change);
@@ -166,7 +168,7 @@ public class StockPostingService {
                 throw unusable("The stock of " + productsById.get(key.productId()).getCode() + " would be too large.");
             }
             if (change.signum() != 0) {
-                balances.set(organization, key.productId(), warehouse, key.locationId(), result, now);
+                balances.set(key, result, now);
             }
         });
         audit.record(caller, "inventory.stock-document.posted", target(document),
@@ -185,12 +187,16 @@ public class StockPostingService {
     }
 
     /**
-     * Posts a new document that undoes a posted one completely; the original stays as it is.
-     * Refused when it is not posted, is itself a reversal, was reversed before, or when undoing it
-     * would take stock below zero.
+     * Posts a new document that undoes a posted one, wholly or in part; the original stays as it
+     * is. A document may be reversed in several parts. Refused when it is not posted, is itself a
+     * reversal, has less left to reverse than asked for, or when undoing it would take stock below
+     * zero.
+     *
+     * @param parts what to reverse, or null for everything that is not reversed yet
      */
     @Transactional
-    public StockDocument reverse(AuthenticatedUser caller, UUID documentId, String note) {
+    public StockDocument reverse(
+            AuthenticatedUser caller, UUID documentId, String note, List<ReverseStockLine> parts) {
         UUID organization = caller.organizationId();
         StockDocument original = lock(organization, documentId);
         if (original.getStatus() != StockDocumentStatus.POSTED) {
@@ -200,18 +206,61 @@ public class StockPostingService {
         if (original.getType() == StockDocumentType.REVERSAL) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A reversal cannot be reversed.");
         }
-        if (documents.findByReversesIdAndOrganizationId(original.getId(), organization).isPresent()) {
+        List<StockDocumentLine> originalLines = lines.findByDocumentIdOrderByLineNumber(original.getId());
+        // The original is locked, so no other reversal of it can change this meanwhile.
+        Map<UUID, BigDecimal> reversed = lines.reversedByLine(original.getId()).stream()
+                .collect(Collectors.toMap(QuantityById::getId, QuantityById::getQuantity));
+        Map<StockDocumentLine, BigDecimal> left = new LinkedHashMap<>();
+        for (StockDocumentLine line : originalLines) {
+            BigDecimal rest = line.getBaseQuantity().subtract(reversed.getOrDefault(line.getId(), BigDecimal.ZERO));
+            if (rest.signum() > 0) {
+                left.put(line, rest);
+            }
+        }
+        if (left.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This document was already reversed.");
         }
+        Map<StockDocumentLine, BigDecimal> amounts = parts == null ? left
+                : chosen(organization, originalLines, left, parts);
         StockDocument reversal = documents.saveAndFlush(
                 StockDocument.reversalOf(original, caller.id(), Texts.optional(note)));
-        for (StockDocumentLine line : lines.findByDocumentIdOrderByLineNumber(original.getId())) {
-            lines.save(line.reversedOn(reversal.getId()));
-        }
+        amounts.forEach((line, amount) ->
+                lines.save(line.reversedOn(reversal.getId(), amount, product(organization, line).getBaseUnitId())));
         lines.flush();
         audit.record(caller, "inventory.stock-document.reversed", target(original),
-                "by stock document " + reversal.getId());
+                (amounts.equals(left) ? "completely" : "in part") + ", by stock document " + reversal.getId());
         return post(caller, reversal.getId());
+    }
+
+    /** The amounts to reverse, checked against what is left of each line. */
+    private Map<StockDocumentLine, BigDecimal> chosen(UUID organization, List<StockDocumentLine> originalLines,
+            Map<StockDocumentLine, BigDecimal> left, List<ReverseStockLine> parts) {
+        Map<StockDocumentLine, BigDecimal> amounts = new LinkedHashMap<>();
+        for (ReverseStockLine part : parts) {
+            String prefix = "Line " + part.lineNumber() + ": ";
+            StockDocumentLine line = originalLines.stream()
+                    .filter(candidate -> candidate.getLineNumber() == part.lineNumber()).findFirst()
+                    .orElseThrow(() -> unusable(prefix + "the document has no such line."));
+            UnitOfMeasure unit = units.findByIdAndOrganizationId(
+                    product(organization, line).getBaseUnitId(), organization).orElseThrow();
+            BigDecimal rest = left.getOrDefault(line, BigDecimal.ZERO);
+            if (part.quantity().compareTo(rest) > 0) {
+                throw unusable(prefix + "only " + rest.stripTrailingZeros().toPlainString() + " " + unit.getCode()
+                        + " can still be reversed.");
+            }
+            if (part.quantity().signum() <= 0 || !Quantities.fits(part.quantity(), unit.getDecimalPlaces())) {
+                throw unusable(prefix + "the quantity must be above zero, with at most " + unit.getDecimalPlaces()
+                        + " decimal places.");
+            }
+            if (amounts.put(line, part.quantity().setScale(Quantities.SCALE)) != null) {
+                throw unusable(prefix + "it is named twice.");
+            }
+        }
+        return amounts;
+    }
+
+    private Product product(UUID organization, StockDocumentLine line) {
+        return products.findByIdAndOrganizationId(line.getProductId(), organization).orElseThrow();
     }
 
     private StockDocument lock(UUID organization, UUID documentId) {
@@ -292,17 +341,5 @@ public class StockPostingService {
 
     private static String target(StockDocument document) {
         return "inventory-stock-document:" + document.getId();
-    }
-
-    /** Stock of one product at one place in the document's warehouse; null location sorts first. */
-    private record StockKey(UUID productId, UUID locationId) implements Comparable<StockKey> {
-
-        private static final Comparator<StockKey> ORDER = Comparator.comparing(StockKey::productId)
-                .thenComparing(StockKey::locationId, Comparator.nullsFirst(Comparator.naturalOrder()));
-
-        @Override
-        public int compareTo(StockKey other) {
-            return ORDER.compare(this, other);
-        }
     }
 }

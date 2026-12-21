@@ -26,7 +26,8 @@ public interface StockDocumentRepository extends Repository<StockDocument, UUID>
     @Query("select d.type from StockDocument d where d.id = :id and d.organizationId = :organizationId")
     Optional<StockDocumentType> findType(@Param("id") UUID id, @Param("organizationId") UUID organizationId);
 
-    Optional<StockDocument> findByReversesIdAndOrganizationId(UUID reversesId, UUID organizationId);
+    /** The reversals of a document, oldest first. */
+    List<StockDocument> findByReversesIdAndOrganizationIdOrderByPostedAtAscIdAsc(UUID reversesId, UUID organizationId);
 
     List<StockDocument> findByOrganizationIdAndReversesIdIn(UUID organizationId, Collection<UUID> reversesIds);
 

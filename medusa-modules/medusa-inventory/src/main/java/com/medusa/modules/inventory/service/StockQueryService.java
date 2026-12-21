@@ -12,7 +12,9 @@ import com.medusa.modules.inventory.dto.StockMovementItem;
 import com.medusa.modules.inventory.entity.StockBalance;
 import com.medusa.modules.inventory.entity.StockDocument;
 import com.medusa.modules.inventory.entity.StockMovement;
+import com.medusa.modules.inventory.repository.QuantityById;
 import com.medusa.modules.inventory.repository.StockBalanceRepository;
+import com.medusa.modules.inventory.repository.StockDocumentLineRepository;
 import com.medusa.modules.inventory.repository.StockDocumentRepository;
 import com.medusa.modules.inventory.repository.StockMovementRepository;
 import java.time.LocalDate;
@@ -39,16 +41,19 @@ public class StockQueryService {
     private final StockBalanceRepository balances;
     private final StockMovementRepository movements;
     private final StockDocumentRepository documents;
+    private final StockDocumentLineRepository lines;
     private final StockViews views;
 
     StockQueryService(
             StockBalanceRepository balances,
             StockMovementRepository movements,
             StockDocumentRepository documents,
+            StockDocumentLineRepository lines,
             StockViews views) {
         this.balances = balances;
         this.movements = movements;
         this.documents = documents;
+        this.lines = lines;
         this.views = views;
     }
 
@@ -92,8 +97,13 @@ public class StockQueryService {
         Set<UUID> reversed = documents.findByOrganizationIdAndReversesIdIn(
                         organization, found.map(StockDocument::getId).toSet()).stream()
                 .map(StockDocument::getReversesId).collect(Collectors.toSet());
+        Set<UUID> partlyReversed = reversed.isEmpty() ? Set.of() : lines.notReversed(reversed).stream()
+                .filter(left -> left.getQuantity().signum() > 0)
+                .map(QuantityById::getId).collect(Collectors.toSet());
         return PageResponse.from(found, document -> new StockDocumentListItem(
-                document.getId(), document.getType(), document.getStatus(), reversed.contains(document.getId()),
+                document.getId(), document.getType(), document.getStatus(),
+                reversed.contains(document.getId()) && !partlyReversed.contains(document.getId()),
+                partlyReversed.contains(document.getId()),
                 names.warehouse(document.getWarehouseId()), document.getReference(), document.getPostingDate(),
                 document.getCreatedAt()));
     }

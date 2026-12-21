@@ -81,6 +81,10 @@ export const INVENTORY_MODULE: FrontendModuleManifest = {
           path: ':id',
           loadComponent: () => import('./stock-document').then((m) => m.StockDocumentDetail),
         },
+        {
+          path: ':id/reverse',
+          loadComponent: () => import('./stock-reverse').then((m) => m.StockReverse),
+        },
       ],
     },
     {

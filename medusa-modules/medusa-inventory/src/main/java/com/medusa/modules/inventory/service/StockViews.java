@@ -10,10 +10,12 @@ import com.medusa.modules.inventory.entity.StockDocument;
 import com.medusa.modules.inventory.entity.StockDocumentLine;
 import com.medusa.modules.inventory.entity.UnitOfMeasure;
 import com.medusa.modules.inventory.repository.ProductRepository;
+import com.medusa.modules.inventory.repository.QuantityById;
 import com.medusa.modules.inventory.repository.StockDocumentLineRepository;
 import com.medusa.modules.inventory.repository.StockDocumentRepository;
 import com.medusa.modules.inventory.repository.UnitOfMeasureRepository;
 import com.medusa.modules.warehouse.api.WarehouseLookup;
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -59,15 +61,20 @@ class StockViews {
         Map<UUID, UnitOfMeasure> enteredUnits = byId(units.findByOrganizationIdAndIdIn(organization,
                 documentLines.stream().map(StockDocumentLine::getUnitId).collect(Collectors.toSet())),
                 UnitOfMeasure::getId);
+        Map<UUID, BigDecimal> reversed = lines.reversedByLine(document.getId()).stream()
+                .collect(Collectors.toMap(QuantityById::getId, QuantityById::getQuantity));
         List<StockDocumentLineResponse> lineResponses = documentLines.stream()
                 .map(line -> new StockDocumentLineResponse(line.getLineNumber(), names.product(line.getProductId()),
                         line.getDirection(), line.getQuantity(), UnitReference.from(enteredUnits.get(line.getUnitId())),
-                        line.getBaseQuantity(), names.baseUnit(line.getProductId())))
+                        line.getBaseQuantity(), names.baseUnit(line.getProductId()),
+                        reversed.getOrDefault(line.getId(), BigDecimal.ZERO)))
                 .toList();
-        UUID reversedBy = documents.findByReversesIdAndOrganizationId(id, organization)
-                .map(StockDocument::getId).orElse(null);
+        List<UUID> reversedBy = documents.findByReversesIdAndOrganizationIdOrderByPostedAtAscIdAsc(id, organization)
+                .stream().map(StockDocument::getId).toList();
+        boolean whollyReversed = documentLines.stream().allMatch(line ->
+                line.getBaseQuantity().compareTo(reversed.getOrDefault(line.getId(), BigDecimal.ZERO)) == 0);
         return new StockDocumentResponse(document.getId(), document.getType(), document.getStatus(),
-                document.getReversesId(), reversedBy,
+                document.getReversesId(), reversedBy, whollyReversed,
                 names.warehouse(document.getWarehouseId()), document.getReference(), document.getNote(),
                 document.getPostingDate(), document.getPostedAt(), document.getPostedBy(), document.getCancelledAt(),
                 document.getCancelledBy(), document.getCreatedAt(), document.getCreatedBy(), lineResponses);

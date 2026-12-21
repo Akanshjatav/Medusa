@@ -49,6 +49,10 @@ public class StockDocumentLine {
     @Column(nullable = false, updatable = false)
     private short direction;
 
+    /** The line this one undoes, wholly or in part; set only on a reversal. */
+    @Column(updatable = false)
+    private UUID reversesLineId;
+
     protected StockDocumentLine() {
     }
 
@@ -64,11 +68,18 @@ public class StockDocumentLine {
         this.direction = (short) direction.sign();
     }
 
-    /** The same line on the document that reverses this one: same amount, opposite direction. */
-    public StockDocumentLine reversedOn(UUID reversalId) {
-        StockDocumentLine line = new StockDocumentLine(reversalId, organizationId, lineNumber, productId, unitId,
-                quantity, baseQuantity, getDirection().opposite());
+    /**
+     * This line on a document that reverses it, in the opposite direction. The whole line keeps the
+     * unit it was entered in; a part of it is counted in the base unit, which always fits.
+     *
+     * @param amount in the base unit, at most {@link #getBaseQuantity()}
+     */
+    public StockDocumentLine reversedOn(UUID reversalId, BigDecimal amount, UUID baseUnitId) {
+        boolean whole = amount.compareTo(baseQuantity) == 0;
+        StockDocumentLine line = new StockDocumentLine(reversalId, organizationId, lineNumber, productId,
+                whole ? unitId : baseUnitId, whole ? quantity : amount, amount, getDirection().opposite());
         line.locationId = locationId;
+        line.reversesLineId = id;
         return line;
     }
 

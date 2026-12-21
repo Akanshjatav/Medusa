@@ -4,6 +4,7 @@ import com.medusa.contracts.security.AuthenticatedUser;
 import com.medusa.modules.inventory.InventoryModule;
 import com.medusa.modules.inventory.domain.NewStockDocument;
 import com.medusa.modules.inventory.domain.NewStockLine;
+import com.medusa.modules.inventory.domain.ReverseStockLine;
 import com.medusa.modules.inventory.domain.StockDocumentType;
 import com.medusa.modules.inventory.dto.ReverseStockRequest;
 import com.medusa.modules.inventory.dto.StockAdjustmentRequest;
@@ -14,6 +15,7 @@ import com.medusa.modules.inventory.repository.StockDocumentRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
@@ -88,7 +90,21 @@ public class StockCommandService {
     public StockDocumentResponse reverse(
             AuthenticatedUser caller, String key, UUID documentId, ReverseStockRequest request) {
         String note = Texts.optional(request.note());
-        return once(caller, key, hash("reverse", documentId, note), () -> posting.reverse(caller, documentId, note));
+        List<Object> parts = new ArrayList<>();
+        parts.add("reverse");
+        parts.add(documentId);
+        parts.add(note);
+        List<ReverseStockLine> lines = null;
+        if (request.lines() != null) {
+            lines = request.lines().stream()
+                    .map(line -> new ReverseStockLine(line.lineNumber(), line.quantity())).toList();
+            for (ReverseStockLine line : lines) {
+                parts.add(line.lineNumber());
+                parts.add(line.quantity().stripTrailingZeros().toPlainString());
+            }
+        }
+        List<ReverseStockLine> chosen = lines;
+        return once(caller, key, hash(parts.toArray()), () -> posting.reverse(caller, documentId, note, chosen));
     }
 
     private static NewStockDocument moved(StockDocumentType type, StockMoveRequest request) {
