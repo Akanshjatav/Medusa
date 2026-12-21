@@ -25,6 +25,7 @@ public class InventoryModule implements PlatformModule {
     public static final String STOCK_ISSUE = "inventory.stock.issue";
     public static final String STOCK_ADJUST = "inventory.stock.adjust";
     public static final String STOCK_REVERSE = "inventory.stock.reverse";
+    public static final String STOCK_REPAIR = "inventory.stock.repair";
 
     @Override
     public ModuleDescriptor descriptor() {
@@ -46,7 +47,8 @@ public class InventoryModule implements PlatformModule {
                 new PermissionDefinition(STOCK_RECEIVE, "Receive stock"),
                 new PermissionDefinition(STOCK_ISSUE, "Issue stock"),
                 new PermissionDefinition(STOCK_ADJUST, "Adjust stock"),
-                new PermissionDefinition(STOCK_REVERSE, "Reverse posted stock documents"));
+                new PermissionDefinition(STOCK_REVERSE, "Reverse posted stock documents"),
+                new PermissionDefinition(STOCK_REPAIR, "Repair stock totals that differ from the movements"));
     }
 
     @Override
@@ -57,6 +59,7 @@ public class InventoryModule implements PlatformModule {
                 new NavigationDefinition(ID, "inventory.units", "Units of measure", CATALOG_READ),
                 new NavigationDefinition(ID, "inventory.stock", "Stock", STOCK_READ),
                 new NavigationDefinition(ID, "inventory.stock-documents", "Stock documents", STOCK_READ),
-                new NavigationDefinition(ID, "inventory.movements", "Movements", STOCK_READ));
+                new NavigationDefinition(ID, "inventory.movements", "Movements", STOCK_READ),
+                new NavigationDefinition(ID, "inventory.stock-check", "Stock check", STOCK_READ));
     }
 }

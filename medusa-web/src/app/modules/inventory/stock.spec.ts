@@ -63,10 +63,33 @@ const DRAFT = {
   postedAt: null,
   postedBy: null,
 };
+const CHECK = '/inventory/reconciliation';
+const ALL_WELL = {
+  checkedAt: '2026-12-21T08:00:00Z',
+  checkedStocks: 148,
+  totalDiscrepancies: 0,
+  discrepancies: [],
+};
+const WRONG = {
+  ...ALL_WELL,
+  totalDiscrepancies: 2,
+  discrepancies: [
+    {
+      product: HAMMER_ITEM,
+      warehouse: MAIN,
+      locationId: null,
+      expected: 20,
+      recorded: 17,
+      difference: -3,
+      unit: PCS,
+    },
+  ],
+};
 const ENTRIES = [
   ['inventory.stock', 'Stock'],
   ['inventory.stock-documents', 'Stock documents'],
   ['inventory.movements', 'Movements'],
+  ['inventory.stock-check', 'Stock check'],
 ].map(([routeKey, label]) => ({
   moduleId: 'medusa-inventory',
   moduleName: 'Inventory',
@@ -80,6 +103,7 @@ const ALL = [
   'inventory.stock.issue',
   'inventory.stock.adjust',
   'inventory.stock.reverse',
+  'inventory.stock.repair',
 ];
 
 /** Uses the registry that the real application uses, so this also checks the registration. */
@@ -354,6 +378,55 @@ describe('the stock pages', () => {
     await click('Post');
     (await request(`${DOCUMENTS}/d1/post`)).flush(RECEIPT);
     await vi.waitFor(() => expect(buttons('Reverse')).toHaveLength(1));
+  });
+
+  it('checks stock totals, and repairs one with a reason', async () => {
+    await open('stock-check');
+    (await request(CHECK)).flush(WRONG);
+    await shows('2 of 148 stock totals do not match their movements');
+    expect(text()).toContain('Only the 1 largest differences are listed.');
+    expect(text()).toContain('-3 PCS');
+    await stable();
+
+    await click('Repair HAM-01 in MAIN');
+    await shows('HAM-01 in MAIN changes from 17 PCS to 20 PCS');
+    type('app-reason-dialog textarea', 'x'.repeat(301));
+    await click('Repair');
+    await shows('Enter a reason of at most 300 characters.');
+    type('app-reason-dialog textarea', ' Restored backup ');
+    await click('Repair');
+    const refused = await request(`${CHECK}/repairs`);
+    expect(refused.request.body).toEqual({
+      productId: 'p1',
+      warehouseId: 'w1',
+      locationId: null,
+      expected: 20,
+      recorded: 17,
+      reason: 'Restored backup',
+    });
+    refused.flush(
+      { code: 'CONFLICT', detail: 'This stock changed since the check.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await shows('This stock changed since the check.');
+
+    await click('Check again');
+    (await request(CHECK)).flush(WRONG);
+    await stable();
+    await click('Repair HAM-01 in MAIN');
+    type('app-reason-dialog textarea', 'Restored backup');
+    await click('Repair');
+    (await request(`${CHECK}/repairs`)).flush(null, { status: 204, statusText: 'No Content' });
+    (await request(CHECK)).flush(ALL_WELL);
+    await shows('All stock totals match their movements');
+    expect(text()).not.toContain('HAM-01');
+  });
+
+  it('lets a user who may only read check stock, but not repair it', async () => {
+    await open('stock-check', READ);
+    (await request(CHECK)).flush(WRONG);
+    await shows('HAM-01 · Hammer');
+    expect(buttons('Repair HAM-01 in MAIN')).toHaveLength(0);
   });
 
   it('offers no changes to a user who may only read', async () => {

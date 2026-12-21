@@ -424,7 +424,8 @@ class StockLedgerIT {
         assertThat(json(get(app, "/api/v1/inventory/balances", stockReader)).get("totalItems").asInt()).isEqualTo(1);
         assertThat(json(get(app, "/api/v1/platform/navigation", stockReader)).valueStream()
                 .map(entry -> entry.get("routeKey").asString()))
-                .containsExactly("inventory.stock", "inventory.stock-documents", "inventory.movements");
+                .containsExactly("inventory.stock", "inventory.stock-documents", "inventory.movements",
+                        "inventory.stock-check");
 
         UUID other = UUID.randomUUID();
         jdbc.sql("insert into organizations (id, code, name, active, created_at, updated_at)"

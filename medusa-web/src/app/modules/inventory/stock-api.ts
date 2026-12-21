@@ -9,6 +9,7 @@ export const RECEIVE_STOCK = 'inventory.stock.receive';
 export const ISSUE_STOCK = 'inventory.stock.issue';
 export const ADJUST_STOCK = 'inventory.stock.adjust';
 export const REVERSE_STOCK = 'inventory.stock.reverse';
+export const REPAIR_STOCK = 'inventory.stock.repair';
 
 /** Where the pages live, as registered in the manifest. */
 export const STOCK_URL = '/apps/inventory/stock';
@@ -29,6 +30,28 @@ export interface StockLevel {
   /** The product's base unit. */
   readonly unit: UnitReference;
   readonly updatedAt: string;
+}
+
+/** A stock total that is not the sum of its movements. */
+export interface StockDiscrepancy {
+  readonly product: ProductReference;
+  readonly warehouse: WarehouseReference;
+  readonly locationId: string | null;
+  /** The sum of the movements, which is the truth. */
+  readonly expected: number;
+  /** The total that the stock page shows. */
+  readonly recorded: number;
+  /** Recorded minus expected. */
+  readonly difference: number;
+  readonly unit: UnitReference;
+}
+
+export interface StockCheckReport {
+  readonly checkedAt: string;
+  readonly checkedStocks: number;
+  readonly totalDiscrepancies: number;
+  /** The largest differences; not always all of them. */
+  readonly discrepancies: readonly StockDiscrepancy[];
 }
 
 export const DOCUMENT_TYPES = ['RECEIPT', 'ISSUE', 'ADJUSTMENT', 'REVERSAL'] as const;
@@ -188,6 +211,25 @@ export class StockApi {
   /** Returns the new document that undoes the given one. */
   reverse(id: string, key: string, note: string): Promise<StockDocument> {
     return this.send(`${this.at(id)}/reverse`, key, { note });
+  }
+
+  /** Compares all stock totals with their movements. Changes nothing. */
+  check(): Promise<StockCheckReport> {
+    return firstValueFrom(this.http.get<StockCheckReport>(`${this.url}/reconciliation`));
+  }
+
+  /** Refused when either number has changed since the check, so sending it twice is safe. */
+  async repair(found: StockDiscrepancy, reason: string): Promise<void> {
+    await firstValueFrom(
+      this.http.post(`${this.url}/reconciliation/repairs`, {
+        productId: found.product.id,
+        warehouseId: found.warehouse.id,
+        locationId: found.locationId,
+        expected: found.expected,
+        recorded: found.recorded,
+        reason,
+      }),
+    );
   }
 
   private send(url: string, key: string, body: unknown): Promise<StockDocument> {

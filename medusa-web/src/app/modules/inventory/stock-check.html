@@ -1,0 +1,91 @@
+<app-page-header title="Stock check">
+  <button matButton="outlined" type="button" [disabled]="state.busy()" (click)="check()">
+    Check again
+  </button>
+</app-page-header>
+<section class="panel flush">
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (report(); as report) {
+    <div class="result" role="status">
+      @if (report.totalDiscrepancies) {
+        <span class="chip bad">
+          {{ report.totalDiscrepancies | number }} of {{ report.checkedStocks | number }} stock
+          totals do not match their movements
+        </span>
+      } @else if (report.checkedStocks) {
+        <span class="chip good">All stock totals match their movements</span>
+      } @else {
+        <span class="chip">There is no stock to check yet</span>
+      }
+      <p class="muted">
+        Checked {{ report.checkedStocks | number }} stock totals on
+        {{ report.checkedAt | date: 'medium' }}. Checking changes nothing.
+      </p>
+      @if (report.totalDiscrepancies > report.discrepancies.length) {
+        <p class="muted">
+          Only the {{ report.discrepancies.length }} largest differences are listed.
+        </p>
+      }
+    </div>
+    @if (report.discrepancies.length) {
+      <table mat-table [dataSource]="report.discrepancies">
+        <ng-container matColumnDef="product">
+          <th mat-header-cell *matHeaderCellDef>Product</th>
+          <td mat-cell *matCellDef="let found">
+            <a class="record-link" [routerLink]="movementsUrl" [queryParams]="movementsOf(found)"
+              >{{ found.product.code }} · {{ found.product.name }}</a
+            >
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="warehouse">
+          <th mat-header-cell *matHeaderCellDef>Warehouse</th>
+          <td mat-cell *matCellDef="let found">
+            {{ found.warehouse.code }}{{ found.warehouse.active ? '' : ' (inactive)' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="recorded">
+          <th mat-header-cell *matHeaderCellDef>Stock shows</th>
+          <td mat-cell *matCellDef="let found">
+            {{ found.recorded | number: '1.0-4' }} {{ found.unit.code }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="expected">
+          <th mat-header-cell *matHeaderCellDef>Movements add up to</th>
+          <td mat-cell *matCellDef="let found">
+            {{ found.expected | number: '1.0-4' }} {{ found.unit.code }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="difference">
+          <th mat-header-cell *matHeaderCellDef>Difference</th>
+          <td mat-cell *matCellDef="let found">
+            {{ found.difference > 0 ? '+' : '' }}{{ found.difference | number: '1.0-4' }}
+            {{ found.unit.code }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="repair">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let found">
+            <button
+              matButton="outlined"
+              type="button"
+              [disabled]="state.busy()"
+              [attr.aria-label]="'Repair ' + found.product.code + ' in ' + found.warehouse.code"
+              (click)="$event.stopPropagation(); repair(found)"
+            >
+              Repair
+            </button>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: columns"
+          class="open-row"
+          (click)="open(row)"
+        ></tr>
+      </table>
+    }
+  } @else if (state.busy()) {
+    <p class="empty">Checking…</p>
+  }
+</section>

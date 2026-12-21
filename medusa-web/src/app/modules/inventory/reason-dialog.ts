@@ -6,6 +6,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ConfirmDialogData } from '../../core/ui/confirm-dialog';
 
+export interface ReasonDialogData extends ConfirmDialogData {
+  /** 2000 unless given. */
+  readonly maxLength?: number;
+}
+
 /** Asks before an action that must be explained. Closes with the reason when the user agrees. */
 @Component({
   imports: [
@@ -31,7 +36,7 @@ import { ConfirmDialogData } from '../../core/ui/confirm-dialog';
       <mat-form-field appearance="outline">
         <mat-label>Reason</mat-label>
         <textarea matInput rows="3" [formControl]="reason"></textarea>
-        <mat-error>Enter a reason of at most 2000 characters.</mat-error>
+        <mat-error>Enter a reason of at most {{ maxLength }} characters.</mat-error>
       </mat-form-field>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -42,10 +47,15 @@ import { ConfirmDialogData } from '../../core/ui/confirm-dialog';
 })
 export class ReasonDialog {
   private readonly dialog = inject<MatDialogRef<ReasonDialog, string>>(MatDialogRef);
-  protected readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
+  protected readonly data = inject<ReasonDialogData>(MAT_DIALOG_DATA);
+  protected readonly maxLength = this.data.maxLength ?? 2000;
   protected readonly reason = new FormControl('', {
     nonNullable: true,
-    validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(2000)],
+    validators: [
+      Validators.required,
+      Validators.pattern(/\S/),
+      Validators.maxLength(this.maxLength),
+    ],
   });
 
   protected agree(): void {

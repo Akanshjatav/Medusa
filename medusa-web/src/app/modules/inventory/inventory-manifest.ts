@@ -91,5 +91,13 @@ export const INVENTORY_MODULE: FrontendModuleManifest = {
         { path: '', loadComponent: () => import('./movements').then((m) => m.Movements) },
       ],
     },
+    {
+      routeKey: 'inventory.stock-check',
+      path: 'inventory/stock-check',
+      title: 'Stock check',
+      loadChildren: () => [
+        { path: '', loadComponent: () => import('./stock-check').then((m) => m.StockCheck) },
+      ],
+    },
   ],
 };

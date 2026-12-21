@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
  * On-hand stock rows. {@link StockPostingService} creates the missing rows, then locks every row
  * it needs, both in one fixed order, and only then checks and changes them. So concurrent
  * postings wait for each other, cannot deadlock and cannot take the same stock twice.
+ * {@link StockCheckService} locks the one row it repairs in the same way.
  */
 @Component
 class StockBalances {
