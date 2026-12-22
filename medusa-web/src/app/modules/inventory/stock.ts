@@ -55,7 +55,14 @@ export class Stock {
   protected readonly movementsUrl = MOVEMENTS_URL;
   protected readonly sortColumn = computed(() => this.sort() ?? 'product');
   protected readonly sortDirection = computed(() => this.direction() ?? 'asc');
-  protected readonly columns = ['product', 'warehouse', 'onHand', 'updatedAt'];
+  protected readonly columns = [
+    'product',
+    'warehouse',
+    'onHand',
+    'reserved',
+    'available',
+    'updatedAt',
+  ];
   protected readonly levels = signal<Page<StockLevel> | undefined>(undefined);
   protected readonly state = new ActionState();
   protected readonly mayReceive = this.auth.hasPermission(RECEIVE_STOCK);

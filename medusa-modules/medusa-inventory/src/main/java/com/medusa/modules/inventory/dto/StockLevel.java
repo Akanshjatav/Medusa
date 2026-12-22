@@ -14,6 +14,8 @@ public record StockLevel(
         WarehouseReference warehouse,
         UUID locationId,
         BigDecimal onHand,
+        BigDecimal reserved,
+        BigDecimal available,
         UnitReference unit,
         Instant updatedAt) {
 }

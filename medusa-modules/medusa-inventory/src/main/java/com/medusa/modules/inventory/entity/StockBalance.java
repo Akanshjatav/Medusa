@@ -35,6 +35,9 @@ public class StockBalance {
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal onHand;
 
+    @Column(nullable = false, precision = 19, scale = 4)
+    private BigDecimal reserved;
+
     @Column(nullable = false)
     private Instant updatedAt;
 
@@ -59,6 +62,10 @@ public class StockBalance {
 
     public BigDecimal getOnHand() {
         return onHand;
+    }
+
+    public BigDecimal getReserved() {
+        return reserved;
     }
 
     public Instant getUpdatedAt() {

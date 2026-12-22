@@ -27,6 +27,10 @@ export interface StockLevel {
   readonly product: ProductReference;
   readonly warehouse: WarehouseReference;
   readonly onHand: number;
+  /** Set aside for orders; it cannot be issued by hand. */
+  readonly reserved: number;
+  /** On hand minus reserved. */
+  readonly available: number;
   /** The product's base unit. */
   readonly unit: UnitReference;
   readonly updatedAt: string;
@@ -50,6 +54,8 @@ export interface StockCheckReport {
   readonly checkedAt: string;
   readonly checkedStocks: number;
   readonly totalDiscrepancies: number;
+  /** Totals whose reserved quantity is not the sum of their reservations; should be 0. */
+  readonly reservationDiscrepancies: number;
   /** The largest differences; not always all of them. */
   readonly discrepancies: readonly StockDiscrepancy[];
 }

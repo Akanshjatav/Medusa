@@ -17,6 +17,12 @@
       } @else {
         <span class="chip">There is no stock to check yet</span>
       }
+      @if (report.reservationDiscrepancies) {
+        <span class="chip bad">
+          {{ report.reservationDiscrepancies | number }} reserved totals do not match their
+          reservations. Ask an engineer to look at the server log.
+        </span>
+      }
       <p class="muted">
         Checked {{ report.checkedStocks | number }} stock totals on
         {{ report.checkedAt | date: 'medium' }}. Checking changes nothing.

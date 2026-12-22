@@ -1,0 +1,91 @@
+<app-page-header title="Customers">
+  @if (mayManage) {
+    <a matButton="filled" [routerLink]="[url, 'new']">
+      <app-icon name="add" />
+      New customer
+    </a>
+  }
+</app-page-header>
+<section class="panel flush">
+  <div class="toolbar">
+    <app-search-box
+      label="Search customers"
+      [value]="search()"
+      (search)="show({ search: $event })"
+    />
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      aria-label="Status"
+      [value]="status() ?? ''"
+      (change)="show({ status: $event.value })"
+    >
+      <mat-button-toggle value="">All</mat-button-toggle>
+      <mat-button-toggle value="active">Active</mat-button-toggle>
+      <mat-button-toggle value="inactive">Inactive</mat-button-toggle>
+    </mat-button-toggle-group>
+    @if (customers(); as customers) {
+      <span>
+        {{ customers.totalItems }} {{ customers.totalItems === 1 ? 'customer' : 'customers' }}
+      </span>
+    }
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (customers(); as customers) {
+    <table
+      mat-table
+      matSort
+      matSortDisableClear
+      [dataSource]="customers.items"
+      [matSortActive]="sortColumn()"
+      [matSortDirection]="sortDirection()"
+      (matSortChange)="show({ sort: $event.active, direction: $event.direction || 'asc' })"
+    >
+      <ng-container matColumnDef="code">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Code</th>
+        <td mat-cell *matCellDef="let customer">
+          <a class="record-link" [routerLink]="[url, customer.id]">{{ customer.code }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Name</th>
+        <td mat-cell *matCellDef="let customer">{{ customer.name }}</td>
+      </ng-container>
+      <ng-container matColumnDef="email">
+        <th mat-header-cell *matHeaderCellDef>Email</th>
+        <td mat-cell *matCellDef="let customer">{{ customer.email }}</td>
+      </ng-container>
+      <ng-container matColumnDef="phone">
+        <th mat-header-cell *matHeaderCellDef>Phone</th>
+        <td mat-cell *matCellDef="let customer">{{ customer.phone }}</td>
+      </ng-container>
+      <ng-container matColumnDef="city">
+        <th mat-header-cell *matHeaderCellDef>City</th>
+        <td mat-cell *matCellDef="let customer">{{ customer.city }}</td>
+      </ng-container>
+      <ng-container matColumnDef="active">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+        <td mat-cell *matCellDef="let customer">
+          <span class="chip" [class.good]="customer.active" [class.bad]="!customer.active">{{
+            customer.active ? 'Active' : 'Inactive'
+          }}</span>
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!customers.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages of customers"
+      hidePageSize
+      [length]="customers.totalItems"
+      [pageIndex]="customers.page"
+      [pageSize]="customers.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

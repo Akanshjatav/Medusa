@@ -153,16 +153,25 @@ public class StockPostingService {
         for (StockIdentity key : changes.keySet()) {
             balances.ensure(key, now);
         }
-        Map<StockIdentity, BigDecimal> onHand = new TreeMap<>();
+        Map<StockIdentity, StockBalances.Totals> totals = new TreeMap<>();
         for (StockIdentity key : changes.keySet()) {
-            onHand.put(key, balances.lock(key));
+            totals.put(key, balances.lockTotals(key));
         }
         changes.forEach((key, change) -> {
-            BigDecimal result = onHand.get(key).add(change);
+            StockBalances.Totals current = totals.get(key);
+            BigDecimal result = current.onHand().add(change);
             if (result.signum() < 0) {
                 throw unusable("Not enough stock of " + productsById.get(key.productId()).getCode()
                         + " in the warehouse to remove " + change.negate().stripTrailingZeros().toPlainString()
                         + ".");
+            }
+            // Reserved stock can leave only through StockReservationService, which lowers the
+            // reservation first (decision 38).
+            if (change.signum() < 0 && result.compareTo(current.reserved()) < 0) {
+                throw unusable("Not enough available stock of " + productsById.get(key.productId()).getCode()
+                        + " to remove " + change.negate().stripTrailingZeros().toPlainString() + ": "
+                        + current.reserved().stripTrailingZeros().toPlainString() + " of "
+                        + current.onHand().stripTrailingZeros().toPlainString() + " are reserved.");
             }
             if (result.compareTo(Quantities.LIMIT) >= 0) {
                 throw unusable("The stock of " + productsById.get(key.productId()).getCode() + " would be too large.");
@@ -276,6 +285,48 @@ public class StockPostingService {
                             + ".");
         }
         return document;
+    }
+
+    /** A quantity in the product's base unit, and the product. */
+    record Converted(Product product, BigDecimal baseQuantity) {
+    }
+
+    /**
+     * Converts a quantity of an active product to its base unit, as a document line would be.
+     *
+     * @param prefix starts each refusal, such as "Line 2: "
+     * @throws ResponseStatusException 422 for a missing or inactive product, a unit it is not
+     *     counted in or a quantity with too many decimals
+     */
+    Converted convert(UUID organization, String prefix, UUID productId, UUID unitId, BigDecimal quantity) {
+        if (productId == null || unitId == null || quantity == null) {
+            throw unusable(prefix + "product, unit and quantity are required.");
+        }
+        Product product = products.findByIdAndOrganizationId(productId, organization)
+                .orElseThrow(() -> unusable(prefix + "the product does not exist."));
+        if (!product.isActive()) {
+            throw unusable(prefix + "product " + product.getCode() + " is inactive.");
+        }
+        UnitOfMeasure baseUnit = units.findByIdAndOrganizationId(product.getBaseUnitId(), organization).orElseThrow();
+        BigDecimal factor = unitId.equals(baseUnit.getId()) ? BigDecimal.ONE : product.getUnits().stream()
+                .filter(unit -> unit.getUnitId().equals(unitId))
+                .map(ProductUnit::getFactor)
+                .findFirst()
+                .orElseThrow(() -> unusable(prefix + "product " + product.getCode() + " is not counted in this unit."));
+        UnitOfMeasure entered = unitId.equals(baseUnit.getId())
+                ? baseUnit
+                : units.findByIdAndOrganizationId(unitId, organization).orElseThrow();
+        try {
+            return new Converted(product,
+                    Quantities.toBase(quantity, entered.getDecimalPlaces(), factor, baseUnit.getDecimalPlaces()));
+        } catch (QuantityNotAllowedException exception) {
+            throw unusable(prefix + exception.getMessage());
+        }
+    }
+
+    /** Refused, changing nothing, when the warehouse is missing or inactive. */
+    void requireUsableWarehouse(UUID organization, UUID warehouseId) {
+        requireActiveWarehouse(organization, warehouseId);
     }
 
     private StockDocumentLine checkedLine(UUID organization, StockDocument document, int number, NewStockLine line) {

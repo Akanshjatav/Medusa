@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
  * On-hand stock rows. {@link StockPostingService} creates the missing rows, then locks every row
  * it needs, both in one fixed order, and only then checks and changes them. So concurrent
  * postings wait for each other, cannot deadlock and cannot take the same stock twice.
- * {@link StockCheckService} locks the one row it repairs in the same way.
+ * {@link StockCheckService} locks the one row it repairs in the same way, and
+ * {@link StockReservationService} the rows whose reservations it changes (decision 38).
  */
 @Component
 class StockBalances {
@@ -37,9 +38,45 @@ class StockBalances {
 
     /** @return on-hand stock, locked until the transaction ends */
     BigDecimal lock(StockIdentity stock) {
-        return jdbc.sql("select on_hand from inventory_stock_balances where " + StockIdentity.MATCHES + " for update")
+        return lockTotals(stock).onHand();
+    }
+
+    /** @return on-hand and reserved stock, locked until the transaction ends */
+    Totals lockTotals(StockIdentity stock) {
+        return jdbc.sql("select on_hand, reserved from inventory_stock_balances where " + StockIdentity.MATCHES
+                        + " for update")
                 .params(stock.params())
-                .query(BigDecimal.class).single();
+                .query(Totals.class).single();
+    }
+
+    /** Only for a row this transaction has locked. */
+    void setReserved(StockIdentity stock, BigDecimal reserved, Instant now) {
+        jdbc.sql("update inventory_stock_balances set reserved = :reserved, updated_at = :now where "
+                        + StockIdentity.MATCHES)
+                .params(stock.params())
+                .param("reserved", reserved)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    /** How many stock totals of the organization differ from the sum of their reservations. */
+    long reservationMismatches(UUID organization) {
+        return jdbc.sql("""
+                select count(*) from inventory_stock_balances b
+                where b.organization_id = :organization
+                  and b.reserved <> coalesce((select sum(r.quantity) from inventory_stock_reservations r
+                      where r.organization_id = b.organization_id and r.product_id = b.product_id
+                        and r.warehouse_id = b.warehouse_id
+                        and r.location_id is not distinct from b.location_id), 0)""")
+                .param("organization", organization)
+                .query(Long.class).single();
+    }
+
+    record Totals(BigDecimal onHand, BigDecimal reserved) {
+
+        BigDecimal available() {
+            return onHand.subtract(reserved);
+        }
     }
 
     /** Only for a row this transaction has locked. */

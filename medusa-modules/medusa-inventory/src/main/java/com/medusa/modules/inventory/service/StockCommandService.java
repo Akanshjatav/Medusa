@@ -185,7 +185,7 @@ public class StockCommandService {
     }
 
     /** Each part is written with its length, so different contents never read the same. */
-    private static String hash(Object... parts) {
+    static String hash(Object... parts) {
         StringBuilder content = new StringBuilder();
         for (Object part : parts) {
             String text = part == null ? "" : part.toString();

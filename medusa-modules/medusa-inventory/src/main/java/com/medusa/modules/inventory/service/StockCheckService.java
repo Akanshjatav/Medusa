@@ -79,7 +79,13 @@ public class StockCheckService {
             LOG.warn("Stock check of organization {}: {} of {} stock totals differ from the ledger",
                     organization, counts.discrepancies(), counts.stocks());
         }
-        return new StockCheckReport(clock.instant(), counts.stocks(), counts.discrepancies(), MDC.get("correlationId"),
+        long reservationMismatches = balances.reservationMismatches(organization);
+        if (reservationMismatches > 0) {
+            LOG.warn("Stock check of organization {}: {} reserved totals differ from their reservations",
+                    organization, reservationMismatches);
+        }
+        return new StockCheckReport(clock.instant(), counts.stocks(), counts.discrepancies(), reservationMismatches,
+                MDC.get("correlationId"),
                 found.stream().map(difference -> new StockDiscrepancy(
                         names.product(difference.productId()), names.warehouse(difference.warehouseId()),
                         difference.locationId(), difference.expected(), difference.recorded(),

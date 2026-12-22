@@ -25,6 +25,8 @@ const LEVEL = {
   product: HAMMER_ITEM,
   warehouse: MAIN,
   onHand: 1024.5,
+  reserved: 24,
+  available: 1000.5,
   unit: PCS,
   updatedAt: '2026-12-21T08:00:00Z',
 };
@@ -70,11 +72,13 @@ const ALL_WELL = {
   checkedAt: '2026-12-21T08:00:00Z',
   checkedStocks: 148,
   totalDiscrepancies: 0,
+  reservationDiscrepancies: 0,
   discrepancies: [],
 };
 const WRONG = {
   ...ALL_WELL,
   totalDiscrepancies: 2,
+  reservationDiscrepancies: 0,
   discrepancies: [
     {
       product: HAMMER_ITEM,

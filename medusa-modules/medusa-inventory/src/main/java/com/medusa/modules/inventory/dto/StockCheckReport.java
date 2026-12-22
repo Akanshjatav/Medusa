@@ -8,12 +8,15 @@ import java.util.List;
  *
  * @param checkedStocks how many combinations of product, warehouse and location were compared
  * @param totalDiscrepancies all that were found; {@code discrepancies} lists the first of them
+ * @param reservationDiscrepancies stock totals whose reserved quantity differs from the sum of their
+ *     reservations (decision 38); should always be zero
  * @param correlationId finds this check in the server log
  */
 public record StockCheckReport(
         Instant checkedAt,
         long checkedStocks,
         long totalDiscrepancies,
+        long reservationDiscrepancies,
         String correlationId,
         List<StockDiscrepancy> discrepancies) {
 }

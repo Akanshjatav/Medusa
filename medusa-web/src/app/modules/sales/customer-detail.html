@@ -1,0 +1,167 @@
+@if (customer(); as customer) {
+  <app-page-header [title]="customer.code + ' · ' + customer.name" [crumbs]="crumbs">
+    <span status class="chip" [class.good]="customer.active" [class.bad]="!customer.active">{{
+      customer.active ? 'Active' : 'Inactive'
+    }}</span>
+    @if (mayManage) {
+      <a matButton="outlined" [routerLink]="[url, customer.id, 'edit']">Edit</a>
+      @if (customer.active) {
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="deactivate(customer)"
+        >
+          Deactivate
+        </button>
+      } @else {
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="change(customer, 'activate')"
+        >
+          Activate
+        </button>
+      }
+    }
+  </app-page-header>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Code</dt>
+        <dd>{{ customer.code }}</dd>
+      </div>
+      <div>
+        <dt>Name</dt>
+        <dd>{{ customer.name }}</dd>
+      </div>
+      <div>
+        <dt>Email</dt>
+        <dd>
+          @if (customer.email; as email) {
+            <a [href]="'mailto:' + email">{{ email }}</a>
+          } @else {
+            None
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Phone</dt>
+        <dd>{{ customer.phone ?? 'None' }}</dd>
+      </div>
+      <div>
+        <dt>Tax number</dt>
+        <dd>{{ customer.taxNumber ?? 'None' }}</dd>
+      </div>
+      <div>
+        <dt>Payment terms</dt>
+        <dd>
+          {{
+            customer.paymentTermsDays === null
+              ? 'Not set'
+              : customer.paymentTermsDays + (customer.paymentTermsDays === 1 ? ' day' : ' days')
+          }}
+        </dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>
+          {{ customer.createdAt | date: 'medium' }}
+          @if (customer.createdBy === userId) {
+            by you
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Last changed</dt>
+        <dd>{{ customer.updatedAt | date: 'medium' }}</dd>
+      </div>
+      <div class="wide">
+        <dt>Billing address</dt>
+        <dd>{{ customer.billingAddress ?? 'None' }}</dd>
+      </div>
+      <div class="wide">
+        <dt>Notes</dt>
+        <dd>{{ customer.notes ?? 'No notes.' }}</dd>
+      </div>
+    </dl>
+  </section>
+  <section class="panel flush">
+    <div class="toolbar">
+      <h2 class="section-title">Contacts ({{ customer.contacts.length }})</h2>
+    </div>
+    @if (customer.contacts.length) {
+      <table mat-table [dataSource]="customer.contacts">
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Name</th>
+          <td mat-cell *matCellDef="let contact">
+            {{ contact.name }}
+            @if (contact.primary) {
+              <span class="chip good">Primary</span>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="role">
+          <th mat-header-cell *matHeaderCellDef>Role</th>
+          <td mat-cell *matCellDef="let contact">{{ contact.role }}</td>
+        </ng-container>
+        <ng-container matColumnDef="email">
+          <th mat-header-cell *matHeaderCellDef>Email</th>
+          <td mat-cell *matCellDef="let contact">
+            @if (contact.email) {
+              <a [href]="'mailto:' + contact.email">{{ contact.email }}</a>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="phone">
+          <th mat-header-cell *matHeaderCellDef>Phone</th>
+          <td mat-cell *matCellDef="let contact">{{ contact.phone }}</td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="contactColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: contactColumns"></tr>
+      </table>
+    } @else {
+      <p class="empty">
+        {{ mayManage ? 'No contacts yet. Add them with Edit.' : 'No contacts yet.' }}
+      </p>
+    }
+  </section>
+  <section class="panel flush">
+    <div class="toolbar">
+      <h2 class="section-title">Delivery addresses ({{ customer.addresses.length }})</h2>
+    </div>
+    @if (customer.addresses.length) {
+      <div class="addresses">
+        @for (address of customer.addresses; track address.id) {
+          <div class="address">
+            <h3>
+              {{ address.label }}
+              @if (address.defaultAddress) {
+                <span class="chip good">Default</span>
+              }
+            </h3>
+            @for (line of lines(address); track $index) {
+              <p>{{ line }}</p>
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="empty">
+        {{
+          mayManage
+            ? 'No delivery addresses yet. Add them with Edit before taking orders.'
+            : 'No delivery addresses yet.'
+        }}
+      </p>
+    }
+  </section>
+} @else {
+  <app-page-header title="Customer" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}
