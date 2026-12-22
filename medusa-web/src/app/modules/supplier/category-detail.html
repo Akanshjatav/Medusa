@@ -1,0 +1,42 @@
+@if (category(); as category) {
+  <app-page-header [title]="category.code + ' · ' + category.name" [crumbs]="crumbs">
+    <a matButton="outlined" [routerLink]="suppliersUrl" [queryParams]="{ category: category.id }">
+      View suppliers
+    </a>
+    @if (mayManage) {
+      <a matButton="outlined" [routerLink]="[url, category.id, 'edit']">Edit</a>
+    }
+  </app-page-header>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Code</dt>
+        <dd>{{ category.code }}</dd>
+      </div>
+      <div>
+        <dt>Name</dt>
+        <dd>{{ category.name }}</dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>
+          {{ category.createdAt | date: 'medium' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Last changed</dt>
+        <dd>{{ category.updatedAt | date: 'medium' }}</dd>
+      </div>
+      <div class="wide">
+        <dt>Description</dt>
+        <dd>{{ category.description ?? 'No description.' }}</dd>
+      </div>
+    </dl>
+  </section>
+} @else {
+  <app-page-header title="SupplierCategory" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

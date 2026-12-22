@@ -1,0 +1,75 @@
+<app-page-header
+  [title]="id() ? 'Edit ' + (editing()?.code ?? 'supplier') : 'New supplier'"
+  [crumbs]="crumbs()"
+/>
+<section class="panel">
+  <form class="form-page" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <mat-form-field appearance="outline">
+      <mat-label>Code</mat-label>
+      <input matInput formControlName="code" autocomplete="off" />
+      @if (id()) {
+        <mat-hint>The code cannot be changed.</mat-hint>
+      } @else {
+        <mat-hint>Short and permanent, such as ACME or BOLT-NUT. Saved in capitals.</mat-hint>
+      }
+      <mat-error>Use up to 20 letters, digits, - or _, starting with a letter or digit.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" autocomplete="off" />
+      <mat-error>Enter a name of at most 200 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Category</mat-label>
+      <mat-select formControlName="categoryId">
+        <mat-option value="">None</mat-option>
+        @for (category of categories(); track category.id) {
+          <mat-option [value]="category.id">{{ category.code }} · {{ category.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Contact person</mat-label>
+      <input matInput formControlName="contactName" autocomplete="off" />
+      <mat-error>Use at most 200 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Email</mat-label>
+      <input matInput type="email" formControlName="email" autocomplete="off" />
+      <mat-error>Enter an email address, such as sales&#64;supplier.example.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Phone</mat-label>
+      <input matInput formControlName="phone" autocomplete="off" />
+      <mat-error>Use at most 50 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Address</mat-label>
+      <textarea matInput formControlName="address" rows="3"></textarea>
+      <mat-error>Use at most 1000 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Tax number</mat-label>
+      <input matInput formControlName="taxNumber" autocomplete="off" />
+      <mat-error>Use at most 50 characters.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Payment terms, days</mat-label>
+      <input matInput formControlName="paymentTermsDays" inputmode="numeric" autocomplete="off" />
+      <mat-hint>Days you have to pay an invoice, such as 30.</mat-hint>
+      <mat-error>Enter a whole number from 0 to 365, or leave it empty.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Notes</mat-label>
+      <textarea matInput formControlName="notes" rows="4"></textarea>
+      <mat-error>Use at most 2000 characters.</mat-error>
+    </mat-form-field>
+    <p class="error" role="alert">{{ state.error() }}</p>
+    <div class="buttons">
+      <button matButton="filled" type="submit" [disabled]="state.busy() || (id() && !editing())">
+        {{ id() ? 'Save changes' : 'Create supplier' }}
+      </button>
+      <a matButton [routerLink]="cancelUrl()">Cancel</a>
+    </div>
+  </form>
+</section>

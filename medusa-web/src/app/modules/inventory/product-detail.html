@@ -114,6 +114,7 @@
       </dl>
     </section>
   }
+  <app-record-panels slot="inventory.product" [recordId]="product.id" />
 } @else {
   <app-page-header title="Product" [crumbs]="crumbs" />
   <p class="error" role="alert">{{ state.error() }}</p>

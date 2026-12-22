@@ -24,7 +24,10 @@
         <module>medusa-modules/medusa-sample</module>
         <module>medusa-modules/medusa-warehouse-api</module>
         <module>medusa-modules/medusa-warehouse</module>
+        <module>medusa-modules/medusa-inventory-api</module>
         <module>medusa-modules/medusa-inventory</module>
+        <module>medusa-modules/medusa-supplier-api</module>
+        <module>medusa-modules/medusa-supplier</module>
         <module>medusa-application</module>
     </modules>
 
@@ -65,7 +68,22 @@
             </dependency>
             <dependency>
                 <groupId>com.medusa</groupId>
+                <artifactId>medusa-inventory-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
                 <artifactId>medusa-inventory</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-supplier-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-supplier</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

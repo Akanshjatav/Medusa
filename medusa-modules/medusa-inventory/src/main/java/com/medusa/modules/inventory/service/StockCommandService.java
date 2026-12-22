@@ -40,7 +40,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional
 public class StockCommandService {
 
-    private static final Pattern KEY = Pattern.compile("[A-Za-z0-9._:-]{8,100}");
+    static final Pattern KEY = Pattern.compile("[A-Za-z0-9._:-]{8,100}");
 
     private final StockPostingService posting;
     private final StockCommandLog log;
@@ -166,7 +166,7 @@ public class StockCommandService {
                 .anyMatch(authority -> permission.equals(authority.getAuthority()));
     }
 
-    private static String hash(NewStockDocument request, boolean draft) {
+    static String hash(NewStockDocument request, boolean draft) {
         Object[] parts = new Object[5 + 4 * request.lines().size()];
         int i = 0;
         parts[i++] = request.type();

@@ -1,6 +1,7 @@
 import { FrontendModuleManifest } from './core/modules/frontend-module';
 import { INVENTORY_MODULE } from './modules/inventory/inventory-manifest';
 import { SAMPLE_MODULE } from './modules/sample/sample-manifest';
+import { SUPPLIER_MODULE } from './modules/supplier/supplier-manifest';
 import { WAREHOUSE_MODULE } from './modules/warehouse/warehouse-manifest';
 
 /**
@@ -11,4 +12,5 @@ export const COMPILED_MODULES: readonly FrontendModuleManifest[] = [
   SAMPLE_MODULE,
   WAREHOUSE_MODULE,
   INVENTORY_MODULE,
+  SUPPLIER_MODULE,
 ];

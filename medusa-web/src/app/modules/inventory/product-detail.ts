@@ -11,6 +11,7 @@ import {
   displayValue,
 } from '../../core/metadata/custom-fields';
 import { ActionState } from '../../core/ui/action-state';
+import { RecordPanels } from '../../core/modules/record-panels';
 import { ConfirmDialog, ConfirmDialogData } from '../../core/ui/confirm-dialog';
 import { PageHeader } from '../../core/ui/page-header';
 import {
@@ -23,7 +24,7 @@ import {
 } from './inventory-api';
 
 @Component({
-  imports: [DatePipe, MatButtonModule, PageHeader, RouterLink],
+  imports: [DatePipe, MatButtonModule, PageHeader, RecordPanels, RouterLink],
   selector: 'app-product-detail',
   styles: `
     .section-title {
