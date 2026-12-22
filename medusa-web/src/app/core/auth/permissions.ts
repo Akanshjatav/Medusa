@@ -14,4 +14,6 @@ export const Permissions = {
   metadataRead: 'platform.metadata.read',
   metadataManage: 'platform.metadata.manage',
   viewShare: 'platform.view.share',
+  configurationExport: 'platform.configuration.export',
+  configurationImport: 'platform.configuration.import',
 } as const;

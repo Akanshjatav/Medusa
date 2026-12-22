@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { requireLogin, skipLoginWhenLoggedIn } from './core/auth/auth.guard';
-import { requirePermission } from './core/auth/permission.guard';
+import { requireAnyPermission, requirePermission } from './core/auth/permission.guard';
 import { Permissions } from './core/auth/permissions';
 import { FrontendModuleManifest } from './core/modules/frontend-module';
 import { requireModuleRoute } from './core/modules/module.guard';
@@ -63,6 +63,17 @@ export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes
           canActivate: [requirePermission(Permissions.metadataRead)],
           loadComponent: () =>
             import('./features/custom-fields/custom-field').then((m) => m.CustomFieldPage),
+        },
+        {
+          path: 'admin/configuration-transfer',
+          title: 'Configuration transfer | MEDUSA',
+          canActivate: [
+            requireAnyPermission(Permissions.configurationExport, Permissions.configurationImport),
+          ],
+          loadComponent: () =>
+            import('./features/configuration-transfer/configuration-transfer').then(
+              (m) => m.ConfigurationTransfer,
+            ),
         },
         {
           path: 'admin/users',

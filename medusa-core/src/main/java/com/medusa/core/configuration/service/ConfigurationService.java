@@ -71,6 +71,14 @@ public class ConfigurationService {
     @Transactional
     public ConfigurationResponse update(
             CurrentUser caller, String moduleId, UpdateConfigurationRequest request) {
+        return update(caller, moduleId, request.scope(), request.values());
+    }
+
+    /** As {@link #update(CurrentUser, String, UpdateConfigurationRequest)}, for configuration imports. */
+    @PreAuthorize("hasAuthority('" + PlatformPermissions.CONFIGURATION_UPDATE + "')")
+    @Transactional
+    public ConfigurationResponse update(
+            CurrentUser caller, String moduleId, ConfigurationScope scope, Map<String, String> newValues) {
         ModuleDeclaration declaration = findDeclaration(moduleId);
         // Activation depends on required settings, so it must not happen at the same time.
         RegisteredModule module = modules.lockAll().stream()
@@ -80,10 +88,10 @@ public class ConfigurationService {
         Map<String, ConfigurationDefinition> definitions = declaration.configurations().stream()
                 .collect(Collectors.toMap(ConfigurationDefinition::key, Function.identity()));
         // Ordered, so that errors and audit details do not depend on the order in the request.
-        Map<String, String> changes = new TreeMap<>(request.values());
-        changes.forEach((key, value) -> check(definitions.get(key), key, value, request.scope()));
+        Map<String, String> changes = new TreeMap<>(newValues);
+        changes.forEach((key, value) -> check(definitions.get(key), key, value, scope));
 
-        boolean forInstance = request.scope() == ConfigurationScope.PLATFORM;
+        boolean forInstance = scope == ConfigurationScope.PLATFORM;
         Organization organization =
                 forInstance ? null : organizations.getReferenceById(caller.organizationId());
         Map<String, ModuleConfiguration> stored = (forInstance
@@ -109,7 +117,7 @@ public class ConfigurationService {
             configurations.flush();
             // Only the keys: a setting may hold something that does not belong in the audit log.
             audit.record("configuration.changed", caller.id(), caller.organizationId(),
-                    "module:" + moduleId, request.scope() + " " + changed);
+                    "module:" + moduleId, scope + " " + changed);
         }
         return describe(caller, declaration);
     }

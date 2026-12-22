@@ -84,6 +84,14 @@ export class Shell implements OnInit {
           icon: 'tune' as const,
           permission: Permissions.metadataRead,
         },
+        {
+          label: 'Configuration transfer',
+          url: '/admin/configuration-transfer',
+          icon: 'transfer' as const,
+          permission: this.auth.hasPermission(Permissions.configurationImport)
+            ? Permissions.configurationImport
+            : Permissions.configurationExport,
+        },
       ].filter((entry) => this.auth.hasPermission(entry.permission)),
     );
     const text = this.filter().trim().toLowerCase();

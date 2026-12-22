@@ -1,0 +1,113 @@
+<app-page-header title="Configuration transfer" />
+<section class="panel">
+  <p class="intro">
+    Move settings, custom fields and shared views between installations, for example from test to
+    production. Products, stock, users and personal views never move.
+  </p>
+</section>
+@if (mayExport) {
+  <section class="panel">
+    <h2>Export</h2>
+    <p class="intro">
+      Downloads a signed file with this installation's settings, published custom fields and the
+      shared views of your organization.
+    </p>
+    <div class="actions">
+      <button matButton="filled" type="button" [disabled]="exporting.busy()" (click)="export()">
+        <app-icon name="download" />
+        Export configuration
+      </button>
+    </div>
+    <p class="error" role="alert">{{ exporting.error() }}</p>
+  </section>
+}
+@if (mayImport) {
+  <section class="panel">
+    <h2>Import</h2>
+    <p class="intro">
+      Choose a file exported from another installation. Nothing changes until you apply it.
+    </p>
+    <div class="actions">
+      <input #picker type="file" accept=".json,application/json" (change)="choose(picker)" />
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="importing.busy()"
+        (click)="picker.click()"
+      >
+        Choose file…
+      </button>
+      @if (fileName()) {
+        <span>{{ fileName() }}</span>
+      }
+    </div>
+    <p class="error" role="alert">{{ importing.error() }}</p>
+    @if (plan(); as plan) {
+      <div class="summary">
+        <span
+          >From <strong>{{ plan.sourceInstance }}</strong>, exported
+          {{ plan.exportedAt | date: 'd MMM y, HH:mm' }}</span
+        >
+        @for (entry of counts(); track entry.action) {
+          <span [class]="entry.action"
+            >{{ entry.count }} {{ actions[entry.action].toLowerCase() }}</span
+          >
+        }
+      </div>
+      @if (plan.applied) {
+        <p class="done" role="status">
+          Applied. {{ changes() }} {{ changes() === 1 ? 'change was' : 'changes were' }} made.
+        </p>
+      } @else if (!plan.applicable) {
+        <p class="error" role="alert">
+          Nothing can be imported while something is blocked. Fix the blocked items here, or export
+          again, and choose the file again.
+        </p>
+      } @else if (!changes()) {
+        <p role="status">This installation already has everything in the file.</p>
+      }
+      <mat-checkbox [checked]="hideUnchanged()" (change)="hideUnchanged.set($event.checked)"
+        >Hide unchanged</mat-checkbox
+      >
+      <table mat-table [dataSource]="rows()">
+        <ng-container matColumnDef="kind">
+          <th mat-header-cell *matHeaderCellDef>What</th>
+          <td mat-cell *matCellDef="let item">{{ kindLabel(item) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Name</th>
+          <td mat-cell *matCellDef="let item">{{ item.name }}</td>
+        </ng-container>
+        <ng-container matColumnDef="action">
+          <th mat-header-cell *matHeaderCellDef>Result</th>
+          <td mat-cell *matCellDef="let item">
+            <span class="result" [class]="item.action">{{ actionLabel(item) }}</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="detail">
+          <th mat-header-cell *matHeaderCellDef>Details</th>
+          <td mat-cell *matCellDef="let item">{{ item.detail }}</td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="columns.length">
+            Everything in the file is here already.
+          </td>
+        </tr>
+      </table>
+      @if (!plan.applied) {
+        <div class="actions">
+          <button
+            matButton="filled"
+            type="button"
+            [disabled]="!plan.applicable || !changes() || importing.busy()"
+            (click)="apply()"
+          >
+            Apply all changes
+          </button>
+        </div>
+      }
+    }
+  </section>
+}

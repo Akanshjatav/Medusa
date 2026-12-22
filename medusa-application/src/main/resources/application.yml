@@ -9,6 +9,9 @@ medusa:
       private-key: ${MEDUSA_JWT_PRIVATE_KEY:}
       private-key-file: ${MEDUSA_JWT_PRIVATE_KEY_FILE:}
       access-token-lifetime: ${MEDUSA_ACCESS_TOKEN_LIFETIME:15m}
+  # Shared by installations that move configuration to each other; at least 32 characters.
+  transfer:
+    key: ${MEDUSA_TRANSFER_KEY:}
 
 spring:
   application:

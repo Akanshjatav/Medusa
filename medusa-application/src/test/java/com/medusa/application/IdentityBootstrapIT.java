@@ -48,7 +48,9 @@ class IdentityBootstrapIT {
                             "platform.configuration.update",
                             "platform.metadata.read",
                             "platform.metadata.manage",
-                            "platform.view.share");
+                            "platform.view.share",
+                            "platform.configuration.export",
+                            "platform.configuration.import");
             assertThat(context.getBean(JdbcClient.class).sql("""
                     select o.code from user_organizations uo
                     join organizations o on o.id = uo.organization_id
@@ -63,7 +65,7 @@ class IdentityBootstrapIT {
             assertThat(count(jdbc, "organizations")).isEqualTo(1);
             assertThat(count(jdbc, "roles")).isEqualTo(1);
             assertThat(count(jdbc, "user_roles")).isEqualTo(1);
-            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(14);
+            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(16);
             assertThat(count(jdbc, "role_permissions")).isEqualTo(count(jdbc, "permissions"));
         }
     }
@@ -72,7 +74,7 @@ class IdentityBootstrapIT {
     void otherProfilesRegisterPermissionsButCreateNoUsers() {
         try (ConfigurableApplicationContext context = start("production", "unused")) {
             JdbcClient jdbc = context.getBean(JdbcClient.class);
-            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(14);
+            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(16);
             assertThat(count(jdbc, "users")).isZero();
             assertThat(count(jdbc, "organizations")).isZero();
         }

@@ -7,3 +7,14 @@ export function requirePermission(permission: string): CanActivateFn {
   return () =>
     inject(AuthService).hasPermission(permission) || inject(Router).createUrlTree(['/no-access']);
 }
+
+/** For pages that offer something to holders of any of the permissions. */
+export function requireAnyPermission(...permissions: string[]): CanActivateFn {
+  return () => {
+    const auth = inject(AuthService);
+    return (
+      permissions.some((permission) => auth.hasPermission(permission)) ||
+      inject(Router).createUrlTree(['/no-access'])
+    );
+  };
+}

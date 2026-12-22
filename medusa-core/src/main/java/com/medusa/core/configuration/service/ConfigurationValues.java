@@ -61,11 +61,11 @@ public class ConfigurationValues implements ConfigurationReader {
                 .toList();
     }
 
-    Map<String, String> forInstance(String moduleId) {
+    public Map<String, String> forInstance(String moduleId) {
         return byKey(configurations.findForInstance(moduleId));
     }
 
-    Map<String, String> forOrganization(String moduleId, UUID organizationId) {
+    public Map<String, String> forOrganization(String moduleId, UUID organizationId) {
         return organizationId == null
                 ? Map.of() : byKey(configurations.findForOrganization(moduleId, organizationId));
     }

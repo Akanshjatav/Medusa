@@ -60,56 +60,68 @@ public class SavedViewService {
 
     @Transactional
     public SavedViewResponse create(CurrentUser caller, boolean mayShare, CreateSavedViewRequest request) {
-        requireList(request.list());
         SavedViewRequest view = request.view();
-        String name = name(view.name());
-        String settings = settings(view.settings());
-        requireMayShare(view.shared(), mayShare);
-        lockLists(caller, request.list());
+        return create(caller, mayShare, request.list(), view.name(), view.shared(), view.settings());
+    }
+
+    @Transactional
+    public SavedViewResponse create(CurrentUser caller, boolean mayShare, String list, String viewName,
+            boolean shared, Map<String, Object> viewSettings) {
+        requireList(list);
+        String name = name(viewName);
+        String settings = settings(viewSettings);
+        requireMayShare(shared, mayShare);
+        lockLists(caller, list);
         int count = jdbc.sql("""
                 select count(*) from saved_views where organization_id = :organization and list_key = :list
                     and (case when :shared then shared else not shared and owner_id = :caller end)""")
-                .param("organization", caller.organizationId()).param("list", request.list())
-                .param("shared", view.shared()).param("caller", caller.id()).query(Integer.class).single();
-        if (count >= (view.shared() ? MAX_SHARED : MAX_PERSONAL)) {
+                .param("organization", caller.organizationId()).param("list", list)
+                .param("shared", shared).param("caller", caller.id()).query(Integer.class).single();
+        if (count >= (shared ? MAX_SHARED : MAX_PERSONAL)) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "TOO_MANY_VIEWS",
-                    "There are already " + count + (view.shared() ? " shared views" : " views of yours")
+                    "There are already " + count + (shared ? " shared views" : " views of yours")
                             + " for this list. Delete one first.");
         }
-        requireFreeName(caller, request.list(), name, view.shared(), null);
+        requireFreeName(caller, list, name, shared, null);
         UUID id = UUID.randomUUID();
         Timestamp now = Timestamp.from(clock.instant());
         jdbc.sql("""
                 insert into saved_views (id, organization_id, list_key, owner_id, name, shared, settings,
                     created_at, updated_at)
                 values (:id, :organization, :list, :owner, :name, :shared, cast(:settings as jsonb), :now, :now)""")
-                .param("id", id).param("organization", caller.organizationId()).param("list", request.list())
-                .param("owner", caller.id()).param("name", name).param("shared", view.shared())
+                .param("id", id).param("organization", caller.organizationId()).param("list", list)
+                .param("owner", caller.id()).param("name", name).param("shared", shared)
                 .param("settings", settings).param("now", now).update();
-        if (view.shared()) {
-            record(caller, "platform.saved-view.shared", id, request.list(), name);
+        if (shared) {
+            record(caller, "platform.saved-view.shared", id, list, name);
         }
         return get(caller, mayShare, id);
     }
 
     @Transactional
     public SavedViewResponse update(CurrentUser caller, boolean mayShare, UUID id, SavedViewRequest view) {
+        return update(caller, mayShare, id, view.name(), view.shared(), view.settings());
+    }
+
+    @Transactional
+    public SavedViewResponse update(CurrentUser caller, boolean mayShare, UUID id, String viewName, boolean shared,
+            Map<String, Object> viewSettings) {
         Stored stored = lockEditable(caller, mayShare, id);
-        String name = name(view.name());
-        String settings = settings(view.settings());
-        if (view.shared() != stored.shared()) {
+        String name = name(viewName);
+        String settings = settings(viewSettings);
+        if (shared != stored.shared()) {
             requireMayShare(true, mayShare);
         }
         lockLists(caller, stored.list());
-        requireFreeName(caller, stored.list(), name, view.shared(), id);
+        requireFreeName(caller, stored.list(), name, shared, id);
         jdbc.sql("""
                 update saved_views set name = :name, shared = :shared, settings = cast(:settings as jsonb),
                     updated_at = :now where id = :id""")
-                .param("id", id).param("name", name).param("shared", view.shared()).param("settings", settings)
+                .param("id", id).param("name", name).param("shared", shared).param("settings", settings)
                 .param("now", Timestamp.from(clock.instant())).update();
-        if (view.shared() || stored.shared()) {
-            record(caller, view.shared() == stored.shared() ? "platform.saved-view.changed"
-                    : view.shared() ? "platform.saved-view.shared" : "platform.saved-view.unshared",
+        if (shared || stored.shared()) {
+            record(caller, shared == stored.shared() ? "platform.saved-view.changed"
+                    : shared ? "platform.saved-view.shared" : "platform.saved-view.unshared",
                     id, stored.list(), name);
         }
         return get(caller, mayShare, id);
@@ -122,6 +134,33 @@ public class SavedViewService {
         if (stored.shared()) {
             record(caller, "platform.saved-view.deleted", id, stored.list(), stored.name());
         }
+    }
+
+    /** A shared view, for moving configuration between installations. */
+    public record SharedView(UUID id, String list, String name, Map<String, Object> settings) {
+    }
+
+    /** The shared views of an organization, by list and name. */
+    @Transactional(readOnly = true)
+    public List<SharedView> shared(UUID organizationId) {
+        return jdbc.sql("""
+                select id, list_key, name, settings::text from saved_views
+                where organization_id = :organization and shared order by list_key, lower(name), id""")
+                .param("organization", organizationId)
+                .query((rs, row) -> new SharedView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        JSON.readValue(rs.getString(4), new TypeReference<LinkedHashMap<String, Object>>() { })))
+                .list();
+    }
+
+    /**
+     * Checks a view as {@link #create} would, without saving it.
+     *
+     * @throws ApiException if the list, name or settings are not allowed
+     */
+    public static void check(String list, String name, Map<String, Object> settings) {
+        requireList(list);
+        name(name);
+        settings(settings == null ? Map.of() : settings);
     }
 
     private record Stored(String list, String name, boolean shared, UUID owner) {

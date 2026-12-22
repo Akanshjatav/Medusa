@@ -96,13 +96,51 @@ public class CustomFieldService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "TOO_MANY_CUSTOM_FIELDS",
                     owned.entity().label() + " already has " + MAX_FIELDS + " custom fields.");
         }
+        Field field = newField(caller, owned, definition);
+        return response(field, store.versions(field.id()));
+    }
+
+    /**
+     * For configuration imports: saves the definition as a draft of the field with its key, new or
+     * not, and publishes it, with the same checks as doing so by hand.
+     */
+    @PreAuthorize("hasAuthority('" + PlatformPermissions.METADATA_MANAGE + "')")
+    @Transactional
+    public void publishImported(CurrentUser caller, String entityKey, CustomFieldDefinition definition) {
+        CustomizableEntityRegistry.Owned owned = entity(entityKey);
+        Optional<Field> existing = store.fields(entityKey).stream()
+                .filter(candidate -> candidate.key().equals(definition.key())).findFirst();
+        UUID id;
+        if (existing.isEmpty()) {
+            id = create(caller, owned, definition).id();
+        } else {
+            Field field = store.lock(existing.get().id()).orElseThrow(CustomFieldService::notFound);
+            saveDraft(caller, field, definition);
+            id = field.id();
+        }
+        publishDraft(caller, id);
+    }
+
+    private Field create(CurrentUser caller, CustomizableEntityRegistry.Owned owned, CustomFieldDefinition definition) {
+        if (owned.entity().systemFields().stream().anyMatch(name -> name.equalsIgnoreCase(definition.key()))) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "SYSTEM_FIELD", definition.key()
+                    + " is controlled by the system. Choose another key.");
+        }
+        if (store.fields(owned.entity().key()).size() >= MAX_FIELDS) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "TOO_MANY_CUSTOM_FIELDS",
+                    owned.entity().label() + " already has " + MAX_FIELDS + " custom fields.");
+        }
+        return newField(caller, owned, definition);
+    }
+
+    private Field newField(CurrentUser caller, CustomizableEntityRegistry.Owned owned, CustomFieldDefinition definition) {
         Instant now = clock.instant();
         Field field = new Field(UUID.randomUUID(), owned.owner().moduleId(), owned.entity().key(), definition.key(),
                 now, caller.id());
         store.insert(field);
         store.insert(field.id(), 1, definition, now, caller.id(), false);
         record(caller, "platform.custom-field.created", field, "draft version 1");
-        return response(field, store.versions(field.id()));
+        return field;
     }
 
     /** Replaces the draft, or starts one from these values. */
@@ -110,13 +148,16 @@ public class CustomFieldService {
     @Transactional
     public CustomFieldResponse changeDraft(CurrentUser caller, UUID id, CustomFieldDefinitionRequest request) {
         Field field = store.lock(id).orElseThrow(CustomFieldService::notFound);
-        CustomFieldDefinition definition = definition(field.key(), request);
-        Optional<Version> draft = draft(store.versions(id));
-        int number = draft.map(Version::version).orElseGet(() -> store.nextVersion(id));
-        draft.ifPresent(old -> store.deleteDraft(old.id()));
-        store.insert(id, number, definition, clock.instant(), caller.id(), false);
-        record(caller, "platform.custom-field.draft-saved", field, "version " + number);
+        saveDraft(caller, field, definition(field.key(), request));
         return response(field, store.versions(id));
+    }
+
+    private void saveDraft(CurrentUser caller, Field field, CustomFieldDefinition definition) {
+        Optional<Version> draft = draft(store.versions(field.id()));
+        int number = draft.map(Version::version).orElseGet(() -> store.nextVersion(field.id()));
+        draft.ifPresent(old -> store.deleteDraft(old.id()));
+        store.insert(field.id(), number, definition, clock.instant(), caller.id(), false);
+        record(caller, "platform.custom-field.draft-saved", field, "version " + number);
     }
 
     /** @return the field, or empty when it was only ever a draft and is now gone */
@@ -138,6 +179,10 @@ public class CustomFieldService {
     @PreAuthorize("hasAuthority('" + PlatformPermissions.METADATA_MANAGE + "')")
     @Transactional
     public CustomFieldResponse publish(CurrentUser caller, UUID id) {
+        return publishDraft(caller, id);
+    }
+
+    private CustomFieldResponse publishDraft(CurrentUser caller, UUID id) {
         Field field = store.lock(id).orElseThrow(CustomFieldService::notFound);
         List<Version> versions = store.versions(id);
         Version draft = draft(versions).orElseThrow(() -> conflict("NO_DRAFT", "This field has no draft to publish."));
