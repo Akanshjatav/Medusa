@@ -1,0 +1,123 @@
+@if (receipt(); as receipt) {
+  <app-page-header
+    [title]="receipt.number + ' · ' + receipt.purchaseOrder.number"
+    [crumbs]="crumbs"
+  >
+    <app-procurement-status status [of]="receipt.status" />
+    @if (mayReceive && receipt.status === 'DRAFT') {
+      <button matButton="filled" type="button" [disabled]="state.busy()" (click)="post(receipt)">
+        Post
+      </button>
+      <a matButton="outlined" [routerLink]="[url, receipt.id, 'edit']">Edit</a>
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="cancel(receipt)"
+      >
+        Cancel
+      </button>
+    }
+  </app-page-header>
+  <p class="error" role="alert">{{ carried() || state.error() }}</p>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Purchase order</dt>
+        <dd>
+          <a [routerLink]="[ordersUrl, receipt.purchaseOrder.id]">{{
+            receipt.purchaseOrder.number
+          }}</a>
+        </dd>
+      </div>
+      <div>
+        <dt>Supplier</dt>
+        <dd>{{ receipt.supplier.code }} · {{ receipt.supplier.name }}</dd>
+      </div>
+      <div>
+        <dt>Warehouse</dt>
+        <dd>{{ receipt.warehouse.code }} · {{ receipt.warehouse.name }}</dd>
+      </div>
+      <div>
+        <dt>Delivery note</dt>
+        <dd>{{ receipt.deliveryNote ?? 'None' }}</dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>{{ receipt.createdAt | date: 'medium' }} by {{ who(receipt.createdBy) }}</dd>
+      </div>
+      @if (receipt.postedAt) {
+        <div>
+          <dt>Posted</dt>
+          <dd>
+            {{ receipt.postedAt | date: 'medium' }} by {{ who(receipt.postedBy) }}, stock date
+            {{ receipt.postingDate | date: 'mediumDate' }}
+          </dd>
+        </div>
+      }
+      @if (receipt.stockDocumentId) {
+        <div>
+          <dt>Stock document</dt>
+          <dd>
+            <a [routerLink]="[stockDocumentUrl, receipt.stockDocumentId]">Open in Inventory</a>
+          </dd>
+        </div>
+      }
+      <div class="wide">
+        <dt>Note</dt>
+        <dd>{{ receipt.note ?? 'No note.' }}</dd>
+      </div>
+    </dl>
+  </section>
+  <section class="panel flush">
+    <div class="toolbar">
+      <h2 class="section-title">Products ({{ receipt.lines.length }})</h2>
+    </div>
+    <table mat-table [dataSource]="receipt.lines">
+      <ng-container matColumnDef="line">
+        <th mat-header-cell *matHeaderCellDef>#</th>
+        <td mat-cell *matCellDef="let line">{{ line.lineNumber }}</td>
+      </ng-container>
+      <ng-container matColumnDef="orderLine">
+        <th mat-header-cell *matHeaderCellDef>Order line</th>
+        <td mat-cell *matCellDef="let line">{{ line.orderLine }}</td>
+      </ng-container>
+      <ng-container matColumnDef="product">
+        <th mat-header-cell *matHeaderCellDef>Product</th>
+        <td mat-cell *matCellDef="let line">
+          @if (line.product.code) {
+            <a class="record-link" [routerLink]="[productUrl, line.product.id]"
+              >{{ line.product.code }} · {{ line.product.name }}</a
+            >
+          } @else {
+            <span class="muted">A product that is no longer available</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="quantity">
+        <th mat-header-cell *matHeaderCellDef class="amount">This delivery</th>
+        <td mat-cell *matCellDef="let line" class="amount">
+          {{ line.quantity | number: '1.0-4' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="unit">
+        <th mat-header-cell *matHeaderCellDef>Unit</th>
+        <td mat-cell *matCellDef="let line">{{ line.unit.code }}</td>
+      </ng-container>
+      <ng-container matColumnDef="received">
+        <th mat-header-cell *matHeaderCellDef>Order line received</th>
+        <td mat-cell *matCellDef="let line">
+          {{ line.received | number: '1.0-4' }} of {{ line.ordered | number: '1.0-4' }}
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+  </section>
+} @else {
+  <app-page-header title="Goods receipt" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

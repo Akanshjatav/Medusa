@@ -148,7 +148,7 @@ class ArchitectureTest {
                 .filter(Matcher::matches)
                 .map(matcher -> matcher.group(1))
                 .collect(Collectors.toSet());
-        assertThat(modules).contains("sample", "warehouse", "inventory", "supplier");
+        assertThat(modules).contains("sample", "warehouse", "inventory", "supplier", "procurement");
         return modules;
     }
 }

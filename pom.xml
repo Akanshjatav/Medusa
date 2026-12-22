@@ -28,6 +28,7 @@
         <module>medusa-modules/medusa-inventory</module>
         <module>medusa-modules/medusa-supplier-api</module>
         <module>medusa-modules/medusa-supplier</module>
+        <module>medusa-modules/medusa-procurement</module>
         <module>medusa-application</module>
     </modules>
 
@@ -84,6 +85,11 @@
             <dependency>
                 <groupId>com.medusa</groupId>
                 <artifactId>medusa-supplier</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-procurement</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

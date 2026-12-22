@@ -1,0 +1,106 @@
+<app-page-header title="Purchase orders">
+  @if (mayManage) {
+    <a matButton="filled" [routerLink]="[url, 'new']">
+      <app-icon name="add" />
+      New order
+    </a>
+  }
+</app-page-header>
+<section class="panel flush">
+  <div class="toolbar">
+    <app-search-box
+      label="Search number or supplier ref"
+      [value]="search()"
+      (search)="show({ search: $event })"
+    />
+    <mat-form-field appearance="outline" class="filter" subscriptSizing="dynamic">
+      <mat-label>Status</mat-label>
+      <mat-select [value]="status() ?? ''" (selectionChange)="show({ status: $event.value })">
+        <mat-option value="">All statuses</mat-option>
+        @for (option of statuses; track option) {
+          <mat-option [value]="option">{{ label(option) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    @if (suppliers().length) {
+      <mat-form-field appearance="outline" class="filter" subscriptSizing="dynamic">
+        <mat-label>Supplier</mat-label>
+        <mat-select [value]="supplier()" (selectionChange)="show({ supplier: $event.value })">
+          <mat-option value="">All suppliers</mat-option>
+          @for (option of suppliers(); track option.id) {
+            <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+    @if (orders(); as orders) {
+      <span>{{ orders.totalItems }} {{ orders.totalItems === 1 ? 'order' : 'orders' }}</span>
+    }
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (orders(); as orders) {
+    <table
+      mat-table
+      matSort
+      matSortDisableClear
+      [dataSource]="orders.items"
+      [matSortActive]="sortColumn()"
+      [matSortDirection]="sortDirection()"
+      (matSortChange)="show({ sort: $event.active, direction: $event.direction || 'asc' })"
+    >
+      <ng-container matColumnDef="number">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Number</th>
+        <td mat-cell *matCellDef="let order">
+          <a class="record-link" [routerLink]="[url, order.id]">{{ order.number }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="supplier">
+        <th mat-header-cell *matHeaderCellDef>Supplier</th>
+        <td mat-cell *matCellDef="let order">
+          {{ order.supplier.code }} · {{ order.supplier.name }}
+          @if (order.supplierReference) {
+            <span class="muted"> ({{ order.supplierReference }})</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="warehouse">
+        <th mat-header-cell *matHeaderCellDef>Warehouse</th>
+        <td mat-cell *matCellDef="let order">{{ order.warehouse.code }}</td>
+      </ng-container>
+      <ng-container matColumnDef="expectedOn">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Expected</th>
+        <td mat-cell *matCellDef="let order">{{ order.expectedOn | date: 'mediumDate' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="total">
+        <th mat-header-cell *matHeaderCellDef class="amount">Total</th>
+        <td mat-cell *matCellDef="let order" class="amount">
+          @if (order.total !== null) {
+            {{ order.total | currency: order.currency }}
+          } @else {
+            <span class="muted">Prices missing</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+        <td mat-cell *matCellDef="let order"><app-procurement-status [of]="order.status" /></td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!orders.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages of purchase orders"
+      hidePageSize
+      [length]="orders.totalItems"
+      [pageIndex]="orders.page"
+      [pageSize]="orders.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

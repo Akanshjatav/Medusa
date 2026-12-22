@@ -1,0 +1,96 @@
+<app-page-header title="Goods receipts" />
+<section class="panel flush">
+  <div class="toolbar">
+    <app-search-box
+      label="Search number or delivery note"
+      [value]="search()"
+      (search)="show({ search: $event })"
+    />
+    <mat-form-field appearance="outline" class="filter" subscriptSizing="dynamic">
+      <mat-label>Status</mat-label>
+      <mat-select [value]="status() ?? ''" (selectionChange)="show({ status: $event.value })">
+        <mat-option value="">All statuses</mat-option>
+        @for (option of statuses; track option) {
+          <mat-option [value]="option">{{ label(option) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    @if (order()) {
+      <button matButton type="button" (click)="show({ order: '' })">
+        Show receipts of all orders
+      </button>
+    }
+    @if (receipts(); as receipts) {
+      <span
+        >{{ receipts.totalItems }} {{ receipts.totalItems === 1 ? 'receipt' : 'receipts' }}</span
+      >
+    }
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (receipts(); as receipts) {
+    <table
+      mat-table
+      matSort
+      matSortDisableClear
+      [dataSource]="receipts.items"
+      [matSortActive]="sortColumn()"
+      [matSortDirection]="sortDirection()"
+      (matSortChange)="show({ sort: $event.active, direction: $event.direction || 'asc' })"
+    >
+      <ng-container matColumnDef="number">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Number</th>
+        <td mat-cell *matCellDef="let receipt">
+          <a class="record-link" [routerLink]="[url, receipt.id]">{{ receipt.number }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="order">
+        <th mat-header-cell *matHeaderCellDef>Purchase order</th>
+        <td mat-cell *matCellDef="let receipt">
+          <a
+            [routerLink]="[ordersUrl, receipt.purchaseOrder.id]"
+            (click)="$event.stopPropagation()"
+            >{{ receipt.purchaseOrder.number }}</a
+          >
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="supplier">
+        <th mat-header-cell *matHeaderCellDef>Supplier</th>
+        <td mat-cell *matCellDef="let receipt">
+          {{ receipt.supplier.code }} · {{ receipt.supplier.name }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="warehouse">
+        <th mat-header-cell *matHeaderCellDef>Warehouse</th>
+        <td mat-cell *matCellDef="let receipt">{{ receipt.warehouse.code }}</td>
+      </ng-container>
+      <ng-container matColumnDef="deliveryNote">
+        <th mat-header-cell *matHeaderCellDef>Delivery note</th>
+        <td mat-cell *matCellDef="let receipt">{{ receipt.deliveryNote }}</td>
+      </ng-container>
+      <ng-container matColumnDef="postingDate">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Posted</th>
+        <td mat-cell *matCellDef="let receipt">{{ receipt.postingDate | date: 'mediumDate' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+        <td mat-cell *matCellDef="let receipt"><app-procurement-status [of]="receipt.status" /></td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!receipts.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages of goods receipts"
+      hidePageSize
+      [length]="receipts.totalItems"
+      [pageIndex]="receipts.page"
+      [pageSize]="receipts.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

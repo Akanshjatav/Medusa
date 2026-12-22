@@ -1,0 +1,84 @@
+<app-page-header [title]="title()" [crumbs]="crumbs()" />
+<section class="panel">
+  @if (!allowed) {
+    <p class="muted">You do not have permission to do this.</p>
+  } @else if (purchaseOrder(); as order) {
+    <div class="form-page">
+      <p class="muted">
+        From {{ order.supplier.code }} · {{ order.supplier.name }} into {{ order.warehouse.code }} ·
+        {{ order.warehouse.name }}. Enter only what arrived; leave the other lines empty.
+      </p>
+      <div class="pair">
+        <mat-form-field appearance="outline">
+          <mat-label>Delivery note</mat-label>
+          <input matInput [formControl]="deliveryNote" autocomplete="off" />
+          <mat-hint>Optional, the supplier's delivery note number.</mat-hint>
+          <mat-error>Use at most 100 characters.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Note</mat-label>
+          <input matInput [formControl]="note" autocomplete="off" />
+          <mat-error>Use at most 2000 characters.</mat-error>
+        </mat-form-field>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Product</th>
+            <th class="amount">Ordered</th>
+            <th class="amount">Received so far</th>
+            <th class="amount">Still open</th>
+            <th>This delivery</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.line.lineNumber) {
+            <tr>
+              <td>{{ row.line.lineNumber }}</td>
+              <td>{{ row.line.product.code }} · {{ row.line.product.name }}</td>
+              <td class="amount">
+                {{ row.line.quantity | number: '1.0-4' }} {{ row.line.unit.code }}
+              </td>
+              <td class="amount">{{ row.line.receivedQuantity | number: '1.0-4' }}</td>
+              <td class="amount">{{ row.open | number: '1.0-4' }}</td>
+              <td>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ row.line.unit.code }}</mat-label>
+                  <input
+                    matInput
+                    inputmode="decimal"
+                    autocomplete="off"
+                    [formControl]="row.quantity"
+                    [attr.aria-label]="'Received of line ' + row.line.lineNumber"
+                  />
+                  <mat-error>A number above 0.</mat-error>
+                </mat-form-field>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (nothing()) {
+        <p class="error" role="alert">Enter what arrived on at least one line.</p>
+      }
+      <p class="error" role="alert">{{ state.error() }}</p>
+      <div class="buttons">
+        <button matButton="filled" type="button" [disabled]="state.busy()" (click)="save(true)">
+          Save and post
+        </button>
+        <button matButton="outlined" type="button" [disabled]="state.busy()" (click)="save(false)">
+          Save draft
+        </button>
+        <a matButton [routerLink]="editing() ? [receiptsUrl, editing()!.id] : [ordersUrl, order.id]"
+          >Cancel</a
+        >
+      </div>
+    </div>
+  } @else {
+    <p class="error" role="alert">{{ state.error() }}</p>
+    @if (state.busy()) {
+      <p class="muted">Loading…</p>
+    }
+  }
+</section>

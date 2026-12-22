@@ -1,0 +1,252 @@
+@if (shown(); as shown) {
+  @let record = shown.record;
+  <app-page-header
+    [title]="
+      order() ? record.number + ' · ' + (order()!.supplier.name ?? 'Supplier') : record.number
+    "
+    [crumbs]="crumbs()"
+  >
+    <app-procurement-status status [of]="record.status" />
+    @for (button of buttons(); track button.action) {
+      <button
+        [matButton]="button.filled ? 'filled' : 'outlined'"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="press(button)"
+      >
+        {{ button.label }}
+      </button>
+    }
+  </app-page-header>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  <section class="panel">
+    <dl class="fields">
+      @if (order(); as order) {
+        <div>
+          <dt>Supplier</dt>
+          <dd>
+            @if (order.supplier.code) {
+              <a [routerLink]="[supplierUrl, order.supplier.id]"
+                >{{ order.supplier.code }} · {{ order.supplier.name }}</a
+              >
+            } @else {
+              <span class="muted">A supplier that is no longer available</span>
+            }
+          </dd>
+        </div>
+      }
+      <div>
+        <dt>Warehouse</dt>
+        <dd>{{ record.warehouse.code }} · {{ record.warehouse.name }}</dd>
+      </div>
+      @if (order(); as order) {
+        <div>
+          <dt>Expected on</dt>
+          <dd>{{ order.expectedOn ? (order.expectedOn | date: 'mediumDate') : 'Not set' }}</dd>
+        </div>
+        <div>
+          <dt>Supplier ref</dt>
+          <dd>{{ order.supplierReference ?? 'None' }}</dd>
+        </div>
+        <div>
+          <dt>Total</dt>
+          <dd>
+            @if (!pricesMissing(order)) {
+              {{ order.total | currency: order.currency }} ({{ order.currency }})
+            } @else {
+              <span class="muted">Prices missing on some lines</span>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>From requisition</dt>
+          <dd>
+            @if (order.requisition; as requisition) {
+              <a [routerLink]="[requisitionsUrl, requisition.id]">{{ requisition.number }}</a>
+            } @else {
+              None
+            }
+          </dd>
+        </div>
+      }
+      @if (requisition(); as requisition) {
+        <div>
+          <dt>Needed by</dt>
+          <dd>
+            {{ requisition.neededBy ? (requisition.neededBy | date: 'mediumDate') : 'Not set' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Purchase order</dt>
+          <dd>
+            @if (requisition.purchaseOrder; as purchaseOrder) {
+              <a [routerLink]="[ordersUrl, purchaseOrder.id]">{{ purchaseOrder.number }}</a>
+            } @else {
+              None yet
+            }
+          </dd>
+        </div>
+      }
+      <div>
+        <dt>Created</dt>
+        <dd>{{ record.createdAt | date: 'medium' }} by {{ who(record.createdBy) }}</dd>
+      </div>
+      @if (record.submittedAt) {
+        <div>
+          <dt>Submitted</dt>
+          <dd>{{ record.submittedAt | date: 'medium' }} by {{ who(record.submittedBy) }}</dd>
+        </div>
+      }
+      @if (record.decidedAt) {
+        <div>
+          <dt>{{ record.status === 'REJECTED' ? 'Rejected' : 'Approved' }}</dt>
+          <dd>
+            {{ record.decidedAt | date: 'medium' }} by {{ who(record.decidedBy) }}
+            @if (record.decisionNote) {
+              <br />“{{ record.decisionNote }}”
+            }
+          </dd>
+        </div>
+      }
+      @if (order()?.orderedAt; as orderedAt) {
+        <div>
+          <dt>Sent to supplier</dt>
+          <dd>{{ orderedAt | date: 'medium' }} by {{ who(order()!.orderedBy) }}</dd>
+        </div>
+      }
+      @if (order()?.closedAt; as closedAt) {
+        <div>
+          <dt>Closed</dt>
+          <dd>{{ closedAt | date: 'medium' }} by {{ who(order()!.closedBy) }}</dd>
+        </div>
+      }
+      <div class="wide">
+        <dt>Note</dt>
+        <dd>{{ record.note ?? 'No note.' }}</dd>
+      </div>
+    </dl>
+  </section>
+  <section class="panel flush">
+    <div class="toolbar">
+      <h2 class="section-title">Products ({{ record.lines.length }})</h2>
+    </div>
+    <table mat-table [dataSource]="order()?.lines ?? requisition()!.lines">
+      <ng-container matColumnDef="line">
+        <th mat-header-cell *matHeaderCellDef>#</th>
+        <td mat-cell *matCellDef="let line">{{ line.lineNumber }}</td>
+      </ng-container>
+      <ng-container matColumnDef="product">
+        <th mat-header-cell *matHeaderCellDef>Product</th>
+        <td mat-cell *matCellDef="let line">
+          @if (line.product.code) {
+            <a class="record-link" [routerLink]="[productUrl, line.product.id]"
+              >{{ line.product.code }} · {{ line.product.name }}</a
+            >
+          } @else {
+            <span class="muted">A product that is no longer available</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="quantity">
+        <th mat-header-cell *matHeaderCellDef class="amount">Quantity</th>
+        <td mat-cell *matCellDef="let line" class="amount">
+          {{ line.quantity | number: '1.0-4' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="unit">
+        <th mat-header-cell *matHeaderCellDef>Unit</th>
+        <td mat-cell *matCellDef="let line">{{ line.unit.code }}</td>
+      </ng-container>
+      <ng-container matColumnDef="price">
+        <th mat-header-cell *matHeaderCellDef class="amount">Unit price</th>
+        <td mat-cell *matCellDef="let line" class="amount">
+          @if (line.unitPrice !== null) {
+            {{ line.unitPrice | number: '1.2-4' }}
+          } @else {
+            <span class="muted">Missing</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="lineTotal">
+        <th mat-header-cell *matHeaderCellDef class="amount">Line total</th>
+        <td mat-cell *matCellDef="let line" class="amount">
+          {{ line.lineTotal === null ? '' : (line.lineTotal | number: '1.2-2') }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="received">
+        <th mat-header-cell *matHeaderCellDef>Received</th>
+        <td mat-cell *matCellDef="let line">
+          {{ line.receivedQuantity | number: '1.0-4' }} of {{ line.quantity | number: '1.0-4' }}
+          <span class="bar" aria-hidden="true"
+            ><span [style.width.%]="receivedShare(line)"></span
+          ></span>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="note">
+        <th mat-header-cell *matHeaderCellDef>Note</th>
+        <td mat-cell *matCellDef="let line">{{ line.note }}</td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="lineColumns()"></tr>
+      <tr mat-row *matRowDef="let row; columns: lineColumns()"></tr>
+    </table>
+  </section>
+  @if (order(); as order) {
+    <section class="panel flush">
+      <div class="toolbar">
+        <h2 class="section-title">Goods receipts ({{ receipts().length }})</h2>
+        @if (receipts().length) {
+          <a matButton [routerLink]="receiptsUrl" [queryParams]="{ order: order.id }">
+            Show in list
+          </a>
+        }
+      </div>
+      @if (receipts().length) {
+        <table mat-table [dataSource]="receipts()">
+          <ng-container matColumnDef="number">
+            <th mat-header-cell *matHeaderCellDef>Number</th>
+            <td mat-cell *matCellDef="let receipt">
+              <a class="record-link" [routerLink]="[receiptsUrl, receipt.id]">{{
+                receipt.number
+              }}</a>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="deliveryNote">
+            <th mat-header-cell *matHeaderCellDef>Delivery note</th>
+            <td mat-cell *matCellDef="let receipt">{{ receipt.deliveryNote }}</td>
+          </ng-container>
+          <ng-container matColumnDef="postingDate">
+            <th mat-header-cell *matHeaderCellDef>Posted</th>
+            <td mat-cell *matCellDef="let receipt">
+              {{ receipt.postingDate | date: 'mediumDate' }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let receipt">
+              <app-procurement-status [of]="receipt.status" />
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="receiptColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: receiptColumns"></tr>
+        </table>
+      } @else {
+        <p class="empty">
+          {{
+            order.status === 'ORDERED'
+              ? 'Nothing received yet. Record a delivery with Receive goods.'
+              : 'Goods can be received once the order is sent to the supplier.'
+          }}
+        </p>
+      }
+    </section>
+  }
+} @else {
+  <app-page-header
+    [title]="kind() === 'order' ? 'Purchase order' : 'Requisition'"
+    [crumbs]="crumbs()"
+  />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}
