@@ -111,6 +111,13 @@
       </button>
     </fieldset>
 
+    @if (fields().length) {
+      <fieldset class="rows details">
+        <legend>Additional details</legend>
+        <app-custom-field-inputs [fields]="fields()" [group]="custom" />
+      </fieldset>
+    }
+
     <p class="error" role="alert">{{ state.error() }}</p>
     <div class="buttons">
       <button matButton="filled" type="submit" [disabled]="state.busy() || (id() && !editing())">

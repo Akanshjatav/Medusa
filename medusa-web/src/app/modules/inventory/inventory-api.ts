@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { CustomValues } from '../../core/metadata/custom-fields';
 import { APP_CONFIG } from '../../core/config/app-config';
 import { Direction } from '../../core/ui/list-query';
 
@@ -113,6 +114,8 @@ export interface Product {
   /** Its `active` is false once the warehouse was deactivated. */
   readonly defaultWarehouse: WarehouseReference | null;
   readonly units: readonly ProductUnit[];
+  /** Values of the published custom fields, by key; fields without a value are left out. */
+  readonly customAttributes: CustomValues;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly createdBy: string;
@@ -125,6 +128,7 @@ export interface ProductListItem {
   readonly active: boolean;
   readonly category: CategoryReference | null;
   readonly baseUnit: UnitReference;
+  readonly customAttributes: CustomValues;
 }
 
 export const PRODUCT_SORTS = ['code', 'name', 'active', 'createdAt'] as const;
@@ -147,12 +151,17 @@ export interface ProductChanges {
   readonly defaultWarehouseId: string | null;
   /** The complete list of other units. */
   readonly units: readonly { readonly unitId: string; readonly factor: string }[];
+  /** Values of every published custom field; one left out loses its value. */
+  readonly customAttributes: Readonly<Record<string, string | boolean>>;
 }
 
 export interface NewProduct extends ProductChanges {
   readonly code: string;
   readonly baseUnitId: string;
 }
+
+/** The kind of record products are, for custom fields. */
+export const PRODUCT_ENTITY = 'inventory.product';
 
 /** The product catalog of the logged-in user's organization. */
 @Injectable({ providedIn: 'root' })

@@ -78,6 +78,12 @@ export class Shell implements OnInit {
           icon: 'modules' as const,
           permission: Permissions.moduleRead,
         },
+        {
+          label: 'Custom fields',
+          url: '/admin/custom-fields',
+          icon: 'tune' as const,
+          permission: Permissions.metadataRead,
+        },
       ].filter((entry) => this.auth.hasPermission(entry.permission)),
     );
     const text = this.filter().trim().toLowerCase();

@@ -1,0 +1,261 @@
+<app-page-header [title]="title()" [crumbs]="crumbs()">
+  @if (field(); as field) {
+    <span
+      status
+      class="chip"
+      [class.good]="field.status === 'PUBLISHED' && !field.draft"
+      [class.bad]="!!field.draft"
+      >{{ statusText(field) }}</span
+    >
+  }
+  @if (field(); as field) {
+    @if (mayManage) {
+      @if (field.draft) {
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="discard(field)"
+        >
+          Discard draft
+        </button>
+        <button matButton="filled" type="button" [disabled]="state.busy()" (click)="publish(field)">
+          Publish draft
+        </button>
+      } @else if (field.published) {
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="retire(field)"
+        >
+          Retire
+        </button>
+      }
+    }
+  }
+</app-page-header>
+<p class="error" role="alert">{{ state.error() }}</p>
+
+@if (id() && !field()) {
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+} @else {
+  <section class="panel">
+    @if (field(); as field) {
+      <p class="muted note">
+        @if (!mayManage) {
+          You may view this field but not change it.
+        } @else if (field.draft) {
+          You are editing draft version {{ field.draft.version }}. Products keep using
+          {{ field.published ? 'version ' + field.published.version : 'nothing' }} until you publish
+          it.
+        } @else if (field.published) {
+          Saving starts a draft. Products keep using version {{ field.published.version }} until you
+          publish it.
+        } @else {
+          This field is retired. Save a draft and publish it, or restore an earlier version, to use
+          it again.
+        }
+      </p>
+    }
+    <form class="form-page" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <mat-form-field appearance="outline">
+        <mat-label>Label</mat-label>
+        <input matInput formControlName="label" autocomplete="off" />
+        <mat-hint>Shown on forms and as the column title.</mat-hint>
+        <mat-error>Enter a label of at most 100 characters.</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Key</mat-label>
+        <input matInput formControlName="key" autocomplete="off" spellcheck="false" />
+        @if (field()) {
+          <mat-hint>The key cannot be changed.</mat-hint>
+        } @else {
+          <mat-hint
+            >Permanent, such as storageTemperature: a lowercase letter, then letters and
+            digits.</mat-hint
+          >
+        }
+        <mat-error
+          >Start with a lowercase letter; use only letters and digits, at most 50.</mat-error
+        >
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Type</mat-label>
+        <mat-select formControlName="type">
+          @for (option of types; track option) {
+            <mat-option [value]="option">{{ typeLabels[option] }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Values products have must fit a new type, or publishing is refused.</mat-hint>
+      </mat-form-field>
+
+      @if (textLimit()) {
+        <mat-form-field appearance="outline">
+          <mat-label>Longest text</mat-label>
+          <input matInput type="number" formControlName="maxLength" />
+          <mat-hint>Characters, at most {{ textLimit() }}.</mat-hint>
+          <mat-error>Enter 1 to {{ textLimit() }}.</mat-error>
+        </mat-form-field>
+      }
+      @if (type() === 'DECIMAL') {
+        <mat-form-field appearance="outline">
+          <mat-label>Decimal places</mat-label>
+          <input matInput type="number" formControlName="decimalPlaces" />
+          <mat-error>Enter 0 to 4.</mat-error>
+        </mat-form-field>
+      }
+      @if (type() === 'INTEGER' || type() === 'DECIMAL') {
+        <div class="pair">
+          <mat-form-field appearance="outline">
+            <mat-label>Smallest</mat-label>
+            <input matInput formControlName="minimum" inputmode="decimal" autocomplete="off" />
+            <mat-hint>Empty for no limit.</mat-hint>
+            <mat-error>Enter a number.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Largest</mat-label>
+            <input matInput formControlName="maximum" inputmode="decimal" autocomplete="off" />
+            <mat-hint>Empty for no limit.</mat-hint>
+            <mat-error>Enter a number.</mat-error>
+          </mat-form-field>
+        </div>
+      }
+      @if (type() === 'CHOICE') {
+        <fieldset class="rows" formArrayName="options">
+          <legend>Options</legend>
+          <p class="muted">
+            Products store the value, so a label can change later. Removing a value that products
+            use is refused.
+          </p>
+          @for (row of optionRows.controls; track row; let index = $index) {
+            <div class="pair" [formGroupName]="index">
+              <mat-form-field appearance="outline">
+                <mat-label>Value</mat-label>
+                <input matInput formControlName="value" autocomplete="off" spellcheck="false" />
+                <mat-error>Letters, digits, - _ or . (at most 50).</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Label</mat-label>
+                <input matInput formControlName="label" autocomplete="off" />
+                <mat-error>Enter a label.</mat-error>
+              </mat-form-field>
+              @if (mayManage) {
+                <button
+                  matIconButton
+                  type="button"
+                  [attr.aria-label]="'Remove option ' + (index + 1)"
+                  (click)="removeOption(index)"
+                >
+                  <app-icon name="close" />
+                </button>
+              }
+            </div>
+          }
+          @if (mayManage) {
+            <button matButton="outlined" type="button" (click)="addOption()">
+              <app-icon name="add" />
+              Add option
+            </button>
+          }
+        </fieldset>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Help text</mat-label>
+        <textarea matInput formControlName="description" rows="2"></textarea>
+        <mat-hint>Shown under the field on forms. Optional.</mat-hint>
+        <mat-error>Use at most 500 characters.</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Position</mat-label>
+        <input matInput type="number" formControlName="position" />
+        <mat-hint>Order on forms and in lists, smallest first.</mat-hint>
+        <mat-error>Enter 0 to 9999.</mat-error>
+      </mat-form-field>
+      <mat-checkbox formControlName="required">Required on every product</mat-checkbox>
+      <mat-checkbox formControlName="listColumn">Show as a column in the product list</mat-checkbox>
+
+      @if (editable()) {
+        <div class="buttons">
+          <button matButton="filled" type="submit" [disabled]="state.busy()">
+            {{ field() ? 'Save draft' : 'Create draft' }}
+          </button>
+          <a
+            matButton
+            [routerLink]="'/admin/custom-fields'"
+            [queryParams]="{ entity: field()?.entity ?? entity() }"
+            >Cancel</a
+          >
+        </div>
+      }
+    </form>
+  </section>
+
+  @if (field(); as field) {
+    <section class="panel flush">
+      <div class="toolbar"><h2>Versions</h2></div>
+      <table mat-table [dataSource]="field.versions">
+        <ng-container matColumnDef="version">
+          <th mat-header-cell *matHeaderCellDef>Version</th>
+          <td mat-cell *matCellDef="let version">{{ version.version }}</td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let version">
+            <span
+              class="chip"
+              [class.good]="version.status === 'PUBLISHED'"
+              [class.bad]="version.status === 'DRAFT'"
+              >{{
+                version.status === 'PUBLISHED'
+                  ? 'Published'
+                  : version.status === 'DRAFT'
+                    ? 'Draft'
+                    : 'Earlier'
+              }}</span
+            >
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="label">
+          <th mat-header-cell *matHeaderCellDef>Label and type</th>
+          <td mat-cell *matCellDef="let version">
+            {{ version.definition.label }} · {{ typeLabel(version) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="published">
+          <th mat-header-cell *matHeaderCellDef>Published</th>
+          <td mat-cell *matCellDef="let version">
+            {{ version.publishedAt ? (version.publishedAt | date: 'medium') : '—' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>
+            <span class="cdk-visually-hidden">Actions</span>
+          </th>
+          <td mat-cell *matCellDef="let version" class="row-actions">
+            @if (mayRestore(field, version)) {
+              <button
+                matButton
+                type="button"
+                [disabled]="state.busy()"
+                (click)="restore(field, version)"
+              >
+                Restore
+              </button>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="versionColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: versionColumns"></tr>
+      </table>
+      @if (!field.draft && mayManage && field.versions.length > 1) {
+        <p class="muted restore-note">
+          Restoring publishes a copy of that version as the newest one.
+        </p>
+      }
+    </section>
+  }
+}

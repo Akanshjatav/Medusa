@@ -24,6 +24,10 @@ public final class PlatformPermissions {
     public static final String CONFIGURATION_READ = "platform.configuration.read";
     public static final String CONFIGURATION_UPDATE = "platform.configuration.update";
 
+    public static final String METADATA_READ = "platform.metadata.read";
+    public static final String METADATA_MANAGE = "platform.metadata.manage";
+    public static final String VIEW_SHARE = "platform.view.share";
+
     public static final Map<String, String> DESCRIPTIONS = Map.ofEntries(
             entry(USER_READ, "View users"),
             entry(USER_CREATE, "Create users"),
@@ -35,7 +39,10 @@ public final class PlatformPermissions {
             entry(MODULE_ACTIVATE, "Activate modules"),
             entry(MODULE_DEACTIVATE, "Deactivate modules"),
             entry(CONFIGURATION_READ, "View module settings"),
-            entry(CONFIGURATION_UPDATE, "Change module settings"));
+            entry(CONFIGURATION_UPDATE, "Change module settings"),
+            entry(METADATA_READ, "View custom field definitions"),
+            entry(METADATA_MANAGE, "Define, publish and retire custom fields"),
+            entry(VIEW_SHARE, "Share saved list views with everyone, and change or delete shared ones"));
 
     private PlatformPermissions() {
     }

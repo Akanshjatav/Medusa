@@ -44,6 +44,27 @@ export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes
           loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
         },
         {
+          path: 'admin/custom-fields',
+          title: 'Custom fields | MEDUSA',
+          canActivate: [requirePermission(Permissions.metadataRead)],
+          loadComponent: () =>
+            import('./features/custom-fields/custom-fields').then((m) => m.CustomFields),
+        },
+        {
+          path: 'admin/custom-fields/new',
+          title: 'New custom field | MEDUSA',
+          canActivate: [requirePermission(Permissions.metadataManage)],
+          loadComponent: () =>
+            import('./features/custom-fields/custom-field').then((m) => m.CustomFieldPage),
+        },
+        {
+          path: 'admin/custom-fields/:id',
+          title: 'Custom field | MEDUSA',
+          canActivate: [requirePermission(Permissions.metadataRead)],
+          loadComponent: () =>
+            import('./features/custom-fields/custom-field').then((m) => m.CustomFieldPage),
+        },
+        {
           path: 'admin/users',
           title: 'Users | MEDUSA',
           canActivate: [requirePermission(Permissions.userRead)],

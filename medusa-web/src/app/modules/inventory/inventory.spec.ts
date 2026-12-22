@@ -10,6 +10,8 @@ const API = 'https://api.example/api/v1';
 const PRODUCTS = '/inventory/products';
 const UNITS = '/inventory/units';
 const CATEGORIES = '/inventory/categories';
+const PUBLISHED = '/platform/custom-fields/published?entity=inventory.product';
+const VIEWS = '/platform/saved-views';
 const STAMP = {
   createdAt: '2026-12-20T10:00:00Z',
   updatedAt: '2026-12-20T10:00:00Z',
@@ -35,6 +37,7 @@ const HAMMER = {
   baseUnit: reference(PCS),
   defaultWarehouse: MAIN,
   units: [{ unit: reference(BOX), factor: 12.0 }],
+  customAttributes: {},
   ...STAMP,
 };
 const HAMMER_ITEM = {
@@ -44,6 +47,7 @@ const HAMMER_ITEM = {
   active: true,
   category: HAMMER.category,
   baseUnit: HAMMER.baseUnit,
+  customAttributes: {},
 };
 const ENTRIES = [
   ['inventory.products', 'Products'],
@@ -92,6 +96,16 @@ describe('the inventory module', () => {
     (await request(`${CATEGORIES}${sorted(100)}`)).flush(page(categories));
   }
 
+  /** The published custom fields of products, which product pages load. */
+  async function published(fields: unknown[] = []) {
+    (await request(PUBLISHED)).flush(fields);
+  }
+
+  /** The saved views of the product list, which it loads. */
+  async function views(found: unknown[] = []) {
+    (await request(`${VIEWS}?list=inventory.products`)).flush(found);
+  }
+
   /** Goes to the dashboard first, as a user does, and then opens a page from the menu. */
   async function openMenu(label: string, permissions = [READ, MANAGE]) {
     TestBed.inject(TokenStore).set('token-1', new Date(Date.now() + 60_000).toISOString());
@@ -115,6 +129,8 @@ describe('the inventory module', () => {
     await openMenu('Products', permissions);
     (await request(`${PRODUCTS}${sorted(20)}`)).flush(page(items));
     await options();
+    await published();
+    await views();
     await vi.waitFor(() => expect(text()).not.toContain('Loading…'));
     await stable();
   }
@@ -124,6 +140,7 @@ describe('the inventory module', () => {
     link('HAM-01')!.click();
     await navigation();
     (await request(`${PRODUCTS}/p1`)).flush(HAMMER);
+    await published();
     await vi.waitFor(() => expect(text()).toContain('1 BOX = 12 PCS'));
     await stable();
   }
@@ -205,6 +222,7 @@ describe('the inventory module', () => {
     (
       await request('/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true')
     ).flush(page([MAIN]));
+    await published();
     const submit = await button('Create product');
     await stable();
 
@@ -244,10 +262,12 @@ describe('the inventory module', () => {
       categoryId: 'c1',
       defaultWarehouseId: 'w1',
       units: [{ unitId: 'u2', factor: '12' }],
+      customAttributes: {},
     });
     creation.flush(HAMMER);
     await navigation();
     (await request(`${PRODUCTS}/p1`)).flush(HAMMER);
+    await published();
     await vi.waitFor(() => expect(text()).toContain('1 BOX = 12 PCS'));
     expect(url()).toBe('/apps/inventory/products/p1');
   }, 20_000);
@@ -262,6 +282,7 @@ describe('the inventory module', () => {
       await request('/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true')
     ).flush(page([]));
     (await request(`${PRODUCTS}/p1`)).flush({ ...HAMMER, defaultWarehouse: closed });
+    await published();
     const save = await button('Save changes');
     await stable();
     expect((input('app-product-form', 'code') as HTMLInputElement).disabled).toBe(true);
@@ -280,11 +301,13 @@ describe('the inventory module', () => {
       categoryId: 'c1',
       defaultWarehouseId: 'w1',
       units: [],
+      customAttributes: {},
     });
     const changed = { ...HAMMER, name: 'Claw hammer', units: [] };
     update.flush(changed);
     await navigation();
     (await request(`${PRODUCTS}/p1`)).flush(changed);
+    await published();
     await vi.waitFor(() => expect(text()).toContain('None. Counted only in PCS.'));
   });
 
@@ -315,6 +338,7 @@ describe('the inventory module', () => {
     (
       await request('/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true')
     ).flush({ code: 'ACCESS_DENIED' }, { status: 403, statusText: 'Forbidden' });
+    await published();
     await vi.waitFor(() =>
       expect(text()).toContain('You may not view warehouses, so none can be chosen here.'),
     );
@@ -380,8 +404,183 @@ describe('the inventory module', () => {
     await navigation();
     (await request(`${PRODUCTS}${sorted(20)}&categoryId=c1`)).flush(page([HAMMER_ITEM]));
     await options();
+    await published();
+    await views();
     await vi.waitFor(() => expect(url()).toBe('/apps/inventory/products?category=c1'));
   });
+
+  it('shows custom fields on the form, the product page and as list columns', async () => {
+    const colour = {
+      key: 'colour',
+      label: 'Colour',
+      description: null,
+      type: 'CHOICE',
+      required: true,
+      position: 1,
+      listColumn: true,
+      maxLength: null,
+      minimum: null,
+      maximum: null,
+      decimalPlaces: null,
+      options: [
+        { value: 'red', label: 'Red' },
+        { value: 'blue', label: 'Navy blue' },
+      ],
+    };
+    const warranty = {
+      ...colour,
+      key: 'warrantyMonths',
+      label: 'Warranty months',
+      type: 'INTEGER',
+      required: false,
+      position: 2,
+      listColumn: false,
+      minimum: 0,
+      maximum: 120,
+      options: [],
+    };
+    const fields = [colour, warranty];
+    const blue = { ...HAMMER, customAttributes: { colour: 'blue', warrantyMonths: 24 } };
+
+    await openMenu('Products');
+    (await request(`${PRODUCTS}${sorted(20)}`)).flush(
+      page([{ ...HAMMER_ITEM, customAttributes: { colour: 'blue', warrantyMonths: 24 } }]),
+    );
+    await options();
+    await published(fields);
+    await views();
+    await vi.waitFor(() => expect(text()).toContain('Navy blue'));
+    const headers = Array.from(document.querySelectorAll('app-products th')).map((th) =>
+      th.textContent.trim(),
+    );
+    expect(headers).toEqual(['Code', 'Name', 'Category', 'Base unit', 'Colour', 'Status']);
+
+    link('HAM-01')!.click();
+    await navigation();
+    (await request(`${PRODUCTS}/p1`)).flush(blue);
+    await published(fields);
+    await vi.waitFor(() => expect(text()).toContain('Additional details'));
+    expect(text()).toContain('Navy blue');
+    expect(text()).toContain('24');
+
+    link('Edit')!.click();
+    await navigation();
+    await options();
+    (
+      await request('/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true')
+    ).flush(page([MAIN]));
+    (await request(`${PRODUCTS}/p1`)).flush(blue);
+    await published(fields);
+    const save = await button('Save changes');
+    await stable();
+    expect(
+      document.querySelector<HTMLInputElement>('[data-field="warrantyMonths"] input')!.value,
+    ).toBe('24');
+    expect(text()).toContain('A whole number. From 0 to 120.');
+
+    type(document.querySelector<HTMLInputElement>('[data-field="warrantyMonths"] input')!, '121');
+    save.click();
+    await vi.waitFor(() => expect(text()).toContain('From 0 to 120.'));
+    http.expectNone(`${API}${PRODUCTS}/p1`);
+
+    type(document.querySelector<HTMLInputElement>('[data-field="warrantyMonths"] input')!, '');
+    await choose(document.querySelector('[data-field="colour"] mat-select')!, 'Red');
+    save.click();
+    const update = await request(`${PRODUCTS}/p1`);
+    expect(update.request.body.customAttributes).toEqual({ colour: 'red' });
+    update.flush(
+      { code: 'UNPROCESSABLE_CONTENT', detail: 'Colour must be one of its options.' },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
+    await vi.waitFor(() => expect(text()).toContain('Colour must be one of its options.'));
+  }, 20_000);
+
+  it('saves the list as a view, shows it again and hides columns', async () => {
+    const stamp = {
+      createdAt: STAMP.createdAt,
+      updatedAt: STAMP.updatedAt,
+      list: 'inventory.products',
+    };
+    const team = {
+      ...stamp,
+      id: 'v1',
+      name: 'Team tools',
+      shared: true,
+      mine: false,
+      editable: false,
+      ownerName: 'kim',
+      settings: { category: 'c1', columns: ['category', 'gone'] },
+    };
+    await openMenu('Products');
+    (await request(`${PRODUCTS}${sorted(20)}`)).flush(page([HAMMER_ITEM]));
+    await options();
+    await published();
+    await views([team]);
+    await vi.waitFor(() => expect(text()).toContain('View: All products'));
+
+    // A shared view: its category, and only the columns that still exist.
+    (await button('Saved views')).click();
+    await stable();
+    (await button('Team tools')).click();
+    (await request(`${PRODUCTS}${sorted(20)}&categoryId=c1`)).flush(page([HAMMER_ITEM]));
+    await vi.waitFor(() =>
+      expect(url()).toBe('/apps/inventory/products?view=v1&category=c1&columns=category'),
+    );
+    await vi.waitFor(() => expect(text()).toContain('View: Team tools'));
+    const headers = () =>
+      Array.from(document.querySelectorAll('app-products th')).map((th) => th.textContent.trim());
+    expect(headers()).toEqual(['Code', 'Name', 'Category']);
+    expect(text()).not.toContain('Rename or share');
+
+    // Changing the list marks the view as changed; saving it as a new personal view.
+    (await button('Inactive')).click();
+    (await request(`${PRODUCTS}${sorted(20)}&active=false&categoryId=c1`)).flush(page([]));
+    await vi.waitFor(() => expect(text()).toContain('View: Team tools (changed)'));
+    (await button('Saved views')).click();
+    await stable();
+    (await button('Save as new view…')).click();
+    await vi.waitFor(() => expect(text()).toContain('Save as new view'));
+    await stable();
+    const name = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLInputElement>('app-save-view-dialog input');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    expect(text()).not.toContain('Share with everyone');
+    name.value = 'Old tools';
+    name.dispatchEvent(new Event('input'));
+    (await button('Save')).click();
+    const creation = await request(VIEWS);
+    expect(creation.request.body).toEqual({
+      list: 'inventory.products',
+      view: {
+        name: 'Old tools',
+        shared: false,
+        settings: { status: 'inactive', category: 'c1', columns: ['category'] },
+      },
+    });
+    const mine = {
+      ...team,
+      id: 'v2',
+      name: 'Old tools',
+      shared: false,
+      mine: true,
+      editable: true,
+    };
+    creation.flush(mine);
+    await views([team, mine]);
+    await vi.waitFor(() => expect(text()).toContain('View: Old tools'));
+
+    // Columns: the status column comes back.
+    (await button('Columns')).click();
+    await stable();
+    document
+      .querySelectorAll<HTMLInputElement>('.mat-mdc-menu-panel input[type="checkbox"]')[2]
+      .click();
+    await vi.waitFor(() => expect(url()).toContain('columns=category,active'));
+    await vi.waitFor(() => expect(headers()).toEqual(['Code', 'Name', 'Category', 'Status']));
+    await vi.waitFor(() => expect(text()).toContain('View: Old tools (changed)'));
+  }, 30_000);
 
   it('offers no changes to a user who may only read', async () => {
     await openHammer([READ]);

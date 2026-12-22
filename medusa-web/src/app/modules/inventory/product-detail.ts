@@ -5,6 +5,11 @@ import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import {
+  CustomFieldApi,
+  CustomFieldDefinition,
+  displayValue,
+} from '../../core/metadata/custom-fields';
 import { ActionState } from '../../core/ui/action-state';
 import { ConfirmDialog, ConfirmDialogData } from '../../core/ui/confirm-dialog';
 import { PageHeader } from '../../core/ui/page-header';
@@ -13,17 +18,25 @@ import {
   InventoryApi,
   MANAGE_CATALOG,
   Product,
+  PRODUCT_ENTITY,
   PRODUCTS_URL,
 } from './inventory-api';
 
 @Component({
   imports: [DatePipe, MatButtonModule, PageHeader, RouterLink],
   selector: 'app-product-detail',
+  styles: `
+    .section-title {
+      margin: 0 0 1rem;
+      font-size: 1rem;
+    }
+  `,
   templateUrl: './product-detail.html',
 })
 export class ProductDetail {
   private readonly api = inject(InventoryApi);
   private readonly dialog = inject(MatDialog);
+  private readonly customFields = inject(CustomFieldApi);
 
   /** From the address. */
   readonly id = input.required<string>();
@@ -35,6 +48,8 @@ export class ProductDetail {
   protected readonly mayManage = inject(AuthService).hasPermission(MANAGE_CATALOG);
   protected readonly product = signal<Product | undefined>(undefined);
   protected readonly state = new ActionState();
+  protected readonly fields = signal<readonly CustomFieldDefinition[]>([]);
+  protected readonly displayValue = displayValue;
 
   constructor() {
     effect(() => {
@@ -66,6 +81,13 @@ export class ProductDetail {
 
   private async load(id: string): Promise<void> {
     this.product.set(undefined);
-    await this.state.run(async () => this.product.set(await this.api.product(id)));
+    await this.state.run(async () => {
+      const [product, fields] = await Promise.all([
+        this.api.product(id),
+        this.customFields.published(PRODUCT_ENTITY),
+      ]);
+      this.fields.set(fields);
+      this.product.set(product);
+    });
   }
 }

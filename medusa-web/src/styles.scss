@@ -136,6 +136,11 @@ a {
   }
 }
 
+/** Cards one under the other keep apart. */
+.panel + .panel {
+  margin-top: 1.25rem;
+}
+
 .error {
   color: var(--mat-sys-error);
 

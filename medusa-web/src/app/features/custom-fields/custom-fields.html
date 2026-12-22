@@ -1,0 +1,96 @@
+<app-page-header title="Custom fields">
+  @if (mayManage && chosen()) {
+    <a matButton="filled" [routerLink]="[url, 'new']" [queryParams]="{ entity: chosen() }">
+      <app-icon name="add" />
+      New field
+    </a>
+  }
+</app-page-header>
+<section class="panel flush">
+  <div class="toolbar">
+    @if (entities().length > 1) {
+      <mat-form-field appearance="outline" class="entity" subscriptSizing="dynamic">
+        <mat-label>Record</mat-label>
+        <mat-select [value]="chosen()" (selectionChange)="show({ entity: $event.value })">
+          @for (option of entities(); track option.key) {
+            <mat-option [value]="option.key">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    } @else if (entities().length === 1) {
+      <strong>{{ entities()[0].label }} fields</strong>
+    }
+    <app-search-box
+      label="Search label or key"
+      [value]="search()"
+      (search)="show({ search: $event })"
+    />
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      aria-label="Status"
+      [value]="status() ?? ''"
+      (change)="show({ status: $event.value })"
+    >
+      <mat-button-toggle value="">All</mat-button-toggle>
+      <mat-button-toggle value="published">Published</mat-button-toggle>
+      <mat-button-toggle value="draft">Draft</mat-button-toggle>
+      <mat-button-toggle value="retired">Retired</mat-button-toggle>
+    </mat-button-toggle-group>
+    @if (fields()) {
+      <span>{{ shown().length }} {{ shown().length === 1 ? 'field' : 'fields' }}</span>
+    }
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (fields()) {
+    <table mat-table [dataSource]="shown()">
+      <ng-container matColumnDef="label">
+        <th mat-header-cell *matHeaderCellDef>Label</th>
+        <td mat-cell *matCellDef="let field">
+          <a class="record-link" [routerLink]="[url, field.id]">{{ label(field) }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="key">
+        <th mat-header-cell *matHeaderCellDef>Key</th>
+        <td mat-cell *matCellDef="let field" class="key">{{ field.key }}</td>
+      </ng-container>
+      <ng-container matColumnDef="type">
+        <th mat-header-cell *matHeaderCellDef>Type</th>
+        <td mat-cell *matCellDef="let field">{{ typeLabels[definition(field).type] }}</td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>Status</th>
+        <td mat-cell *matCellDef="let field">
+          <span
+            class="chip"
+            [class.good]="field.status === 'PUBLISHED' && !field.draft"
+            [class.bad]="!!field.draft"
+            >{{ statusText(field) }}</span
+          >
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="listColumn">
+        <th mat-header-cell *matHeaderCellDef>In list</th>
+        <td mat-cell *matCellDef="let field">
+          {{ field.published ? (field.published.definition.listColumn ? 'Yes' : 'No') : '—' }}
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!shown().length) {
+      <p class="empty">
+        @if (search() || status()) {
+          No fields match these filters.
+        } @else if (mayManage) {
+          There are no custom fields yet. Add the first one with New field.
+        } @else {
+          There are no custom fields yet.
+        }
+      </p>
+    }
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  } @else if (!entities().length && !state.error()) {
+    <p class="empty">No active module offers records with custom fields.</p>
+  }
+</section>

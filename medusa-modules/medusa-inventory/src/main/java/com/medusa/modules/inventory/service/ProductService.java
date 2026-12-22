@@ -1,6 +1,9 @@
 package com.medusa.modules.inventory.service;
 
 import com.medusa.contracts.audit.AuditRecorder;
+import com.medusa.contracts.metadata.CustomAttributes;
+import com.medusa.contracts.metadata.CustomFieldDefinition;
+import com.medusa.contracts.metadata.InvalidCustomAttributesException;
 import com.medusa.contracts.security.AuthenticatedUser;
 import com.medusa.modules.inventory.InventoryModule;
 import com.medusa.modules.inventory.domain.Quantities;
@@ -54,18 +57,21 @@ public class ProductService {
     private final ProductCategoryRepository categories;
     private final WarehouseLookup warehouses;
     private final AuditRecorder audit;
+    private final CustomAttributes customAttributes;
 
     ProductService(
             ProductRepository products,
             UnitOfMeasureRepository units,
             ProductCategoryRepository categories,
             WarehouseLookup warehouses,
-            AuditRecorder audit) {
+            AuditRecorder audit,
+            CustomAttributes customAttributes) {
         this.products = products;
         this.units = units;
         this.categories = categories;
         this.warehouses = warehouses;
         this.audit = audit;
+        this.customAttributes = customAttributes;
     }
 
     /**
@@ -83,10 +89,12 @@ public class ProductService {
                 found.stream().map(Product::getBaseUnitId).collect(Collectors.toSet()));
         Map<UUID, ProductCategory> categoriesById = categoriesById(organization,
                 found.stream().map(Product::getCategoryId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        List<CustomFieldDefinition> fields = customAttributes.published(InventoryCustomFields.PRODUCT);
         return PageResponse.from(found, product -> new ProductListItem(
                 product.getId(), product.getCode(), product.getName(), product.isActive(),
                 product.getCategoryId() == null ? null : CategoryReference.from(categoriesById.get(product.getCategoryId())),
-                UnitReference.from(unitsById.get(product.getBaseUnitId()))));
+                UnitReference.from(unitsById.get(product.getBaseUnitId())),
+                CustomAttributes.visible(fields, product.getCustomAttributes())));
     }
 
     /** A product of another organization gives the same answer as one that does not exist. */
@@ -111,6 +119,8 @@ public class ProductService {
                 checkedCategory(organization, request.categoryId()),
                 checkedWarehouse(organization, request.defaultWarehouseId()));
         product.replaceUnits(checkedUnits(organization, baseUnit, request.units()));
+        product.setCustomAttributes(checkedAttributes(Map.of(),
+                request.customAttributes() == null ? Map.of() : request.customAttributes()));
         product = products.saveAndFlush(product);
         audit.record(caller, "inventory.product.created", target(product),
                 "code " + code + ", base unit " + baseUnit.getCode());
@@ -130,6 +140,9 @@ public class ProductService {
         product.describe(request.name().strip(), Texts.optional(request.description()),
                 checkedCategory(organization, request.categoryId()), warehouse);
         product.replaceUnits(checkedUnits(organization, baseUnit, request.units()));
+        if (request.customAttributes() != null) {
+            product.setCustomAttributes(checkedAttributes(product.getCustomAttributes(), request.customAttributes()));
+        }
         product = products.saveAndFlush(product);
         audit.record(caller, "inventory.product.updated", target(product), null);
         return response(product);
@@ -198,6 +211,14 @@ public class ProductService {
         return result;
     }
 
+    private Map<String, Object> checkedAttributes(Map<String, Object> stored, Map<String, Object> submitted) {
+        try {
+            return customAttributes.apply(InventoryCustomFields.PRODUCT, stored, submitted);
+        } catch (InvalidCustomAttributesException exception) {
+            throw unusable(exception.getMessage());
+        }
+    }
+
     private ProductResponse response(Product product) {
         UUID organization = product.getOrganizationId();
         Map<UUID, UnitOfMeasure> unitsById = unitsById(organization, Stream.concat(
@@ -215,7 +236,8 @@ public class ProductService {
                 .toList();
         return new ProductResponse(product.getId(), product.getCode(), product.getName(), product.getDescription(),
                 product.isActive(), category, UnitReference.from(unitsById.get(product.getBaseUnitId())), warehouse,
-                otherUnits, product.getCreatedAt(), product.getUpdatedAt(), product.getCreatedBy());
+                otherUnits, CustomAttributes.visible(customAttributes.published(InventoryCustomFields.PRODUCT),
+                        product.getCustomAttributes()), product.getCreatedAt(), product.getUpdatedAt(), product.getCreatedBy());
     }
 
     private Map<UUID, UnitOfMeasure> unitsById(UUID organization, Set<UUID> ids) {

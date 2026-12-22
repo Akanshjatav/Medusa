@@ -11,4 +11,7 @@ export const Permissions = {
   moduleDeactivate: 'platform.module.deactivate',
   configurationRead: 'platform.configuration.read',
   configurationUpdate: 'platform.configuration.update',
+  metadataRead: 'platform.metadata.read',
+  metadataManage: 'platform.metadata.manage',
+  viewShare: 'platform.view.share',
 } as const;

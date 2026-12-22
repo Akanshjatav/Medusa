@@ -101,6 +101,19 @@
       </div>
     </dl>
   </section>
+  @if (fields().length) {
+    <section class="panel">
+      <h2 class="section-title">Additional details</h2>
+      <dl class="fields">
+        @for (field of fields(); track field.key) {
+          <div [class.wide]="field.type === 'LONG_TEXT'">
+            <dt>{{ field.label }}</dt>
+            <dd>{{ displayValue(field, product.customAttributes[field.key]) }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
 } @else {
   <app-page-header title="Product" [crumbs]="crumbs" />
   <p class="error" role="alert">{{ state.error() }}</p>

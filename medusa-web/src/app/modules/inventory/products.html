@@ -8,6 +8,48 @@
 </app-page-header>
 <section class="panel flush">
   <div class="toolbar">
+    <button
+      matButton="outlined"
+      type="button"
+      [matMenuTriggerFor]="viewMenu"
+      aria-label="Saved views"
+    >
+      <span class="view-name"
+        >View: {{ currentView()?.name ?? 'All products' }}{{ changed() ? ' (changed)' : '' }}</span
+      >
+    </button>
+    <mat-menu #viewMenu="matMenu">
+      <button mat-menu-item type="button" (click)="apply(undefined)">All products</button>
+      @if (sharedViews().length) {
+        <div class="group" role="presentation">Shared</div>
+        @for (option of sharedViews(); track option.id) {
+          <button mat-menu-item type="button" (click)="apply(option)">
+            {{ option.id === view() ? '✓ ' : '' }}{{ option.name }}
+          </button>
+        }
+      }
+      @if (myViews().length) {
+        <div class="group" role="presentation">Mine</div>
+        @for (option of myViews(); track option.id) {
+          <button mat-menu-item type="button" (click)="apply(option)">
+            {{ option.id === view() ? '✓ ' : '' }}{{ option.name }}
+          </button>
+        }
+      }
+      <mat-divider />
+      <button mat-menu-item type="button" (click)="saveAsNew()">Save as new view…</button>
+      @if (currentView(); as current) {
+        @if (current.editable) {
+          @if (changed()) {
+            <button mat-menu-item type="button" (click)="saveChanges(current)">
+              Save changes to “{{ current.name }}”
+            </button>
+          }
+          <button mat-menu-item type="button" (click)="rename(current)">Rename or share…</button>
+          <button mat-menu-item type="button" (click)="remove(current)">Delete view…</button>
+        }
+      }
+    </mat-menu>
     <app-search-box
       label="Search code or name"
       [value]="search()"
@@ -34,13 +76,23 @@
         </mat-select>
       </mat-form-field>
     }
+    <button matButton="outlined" type="button" [matMenuTriggerFor]="columnMenu">Columns</button>
+    <mat-menu #columnMenu="matMenu">
+      @for (option of optional(); track option.id) {
+        <div mat-menu-item role="menuitemcheckbox" (click)="$event.stopPropagation()">
+          <mat-checkbox [checked]="isShown(option.id)" (change)="toggleColumn(option.id)">{{
+            option.label
+          }}</mat-checkbox>
+        </div>
+      }
+    </mat-menu>
     @if (products(); as products) {
       <span>
         {{ products.totalItems }} {{ products.totalItems === 1 ? 'product' : 'products' }}
       </span>
     }
   </div>
-  <p class="error" role="alert">{{ state.error() }}</p>
+  <p class="error" role="alert">{{ state.error() || viewState.error() }}</p>
   @if (products(); as products) {
     <table
       mat-table
@@ -69,6 +121,14 @@
         <th mat-header-cell *matHeaderCellDef>Base unit</th>
         <td mat-cell *matCellDef="let product">{{ product.baseUnit.code }}</td>
       </ng-container>
+      @for (field of fields(); track field.key) {
+        <ng-container [matColumnDef]="'custom:' + field.key">
+          <th mat-header-cell *matHeaderCellDef class="custom-column">{{ field.label }}</th>
+          <td mat-cell *matCellDef="let product" class="custom-column">
+            {{ displayValue(field, product.customAttributes[field.key]) }}
+          </td>
+        </ng-container>
+      }
       <ng-container matColumnDef="active">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
         <td mat-cell *matCellDef="let product">
@@ -77,8 +137,13 @@
           }}</span>
         </td>
       </ng-container>
-      <tr mat-header-row *matHeaderRowDef="columns"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+      <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
+      <tr
+        mat-row
+        *matRowDef="let row; columns: displayedColumns()"
+        class="open-row"
+        (click)="open(row)"
+      ></tr>
     </table>
     @if (!products.totalItems) {
       <p class="empty">{{ emptyText() }}</p>

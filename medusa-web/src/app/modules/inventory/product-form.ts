@@ -5,6 +5,13 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
+import {
+  CustomFieldGroup,
+  CustomFieldInputs,
+  customFieldGroup,
+  customValues,
+} from '../../core/metadata/custom-field-inputs';
+import { CustomFieldApi, CustomFieldDefinition } from '../../core/metadata/custom-fields';
 import { ActionState } from '../../core/ui/action-state';
 import { Icon } from '../../core/ui/icon';
 import { Crumb, PageHeader } from '../../core/ui/page-header';
@@ -12,6 +19,7 @@ import {
   Category,
   InventoryApi,
   Product,
+  PRODUCT_ENTITY,
   PRODUCTS_URL,
   Unit,
   UNITS_URL,
@@ -24,10 +32,12 @@ const FACTOR = /^\s*(?!0*(\.0*)?\s*$)\d{1,15}(\.\d{1,4})?\s*$/;
 /**
  * Creates a product, or edits one when the address has its ID, then opens it. The rules match
  * CreateProductRequest and UpdateProductRequest in the backend. Code and base unit cannot be
- * edited. The other units are rows; saving sends the complete list.
+ * edited. The other units are rows; saving sends the complete list. Additional details are the
+ * published custom fields; saving sends all of them.
  */
 @Component({
   imports: [
+    CustomFieldInputs,
     Icon,
     MatButtonModule,
     MatFormFieldModule,
@@ -64,6 +74,10 @@ const FACTOR = /^\s*(?!0*(\.0*)?\s*$)\d{1,15}(\.\d{1,4})?\s*$/;
     .unit-row button {
       margin-top: 0.5rem;
     }
+    .details {
+      align-items: stretch;
+      margin-top: 1rem;
+    }
   `,
   templateUrl: './product-form.html',
 })
@@ -71,6 +85,7 @@ export class ProductForm {
   private readonly api = inject(InventoryApi);
   private readonly router = inject(Router);
   private readonly builder = inject(NonNullableFormBuilder);
+  private readonly customFields = inject(CustomFieldApi);
 
   /** From the address; absent for a new product. */
   readonly id = input<string>();
@@ -82,6 +97,8 @@ export class ProductForm {
   /** Undefined when the user may not read warehouses. */
   protected readonly warehouses = signal<readonly WarehouseReference[] | undefined>([]);
   protected readonly state = new ActionState();
+  protected readonly fields = signal<readonly CustomFieldDefinition[]>([]);
+  protected custom: CustomFieldGroup = customFieldGroup([]);
   protected readonly form = this.builder.group({
     code: [
       '',
@@ -135,8 +152,9 @@ export class ProductForm {
   }
 
   protected async submit(): Promise<void> {
-    if (this.form.invalid || this.state.busy()) {
+    if (this.form.invalid || this.custom.invalid || this.state.busy()) {
       this.form.markAllAsTouched();
+      this.custom.markAllAsTouched();
       return;
     }
     const value = this.form.getRawValue();
@@ -146,6 +164,7 @@ export class ProductForm {
       categoryId: value.categoryId || null,
       defaultWarehouseId: value.defaultWarehouseId || null,
       units: value.units.map(({ unitId, factor }) => ({ unitId, factor: factor.trim() })),
+      customAttributes: customValues(this.custom),
     };
     const id = this.id();
     await this.state.run(async () => {
@@ -173,11 +192,14 @@ export class ProductForm {
       this.form.controls.baseUnitId.disable();
     }
     await this.state.run(async () => {
-      const [options, warehouses, product] = await Promise.all([
+      const [options, warehouses, product, fields] = await Promise.all([
         this.api.options(),
         this.api.activeWarehouses(),
         id ? this.api.product(id) : Promise.resolve(undefined),
+        this.customFields.published(PRODUCT_ENTITY),
       ]);
+      this.fields.set(fields);
+      this.custom = customFieldGroup(fields, product?.customAttributes);
       this.units.set(options.units);
       this.categories.set(options.categories);
       const current = product?.defaultWarehouse;

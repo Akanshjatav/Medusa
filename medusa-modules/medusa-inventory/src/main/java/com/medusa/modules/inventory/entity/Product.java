@@ -2,6 +2,7 @@ package com.medusa.modules.inventory.entity;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -11,8 +12,12 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
@@ -54,6 +59,12 @@ public class Product {
     @CollectionTable(name = "inventory_product_units", joinColumns = @JoinColumn(name = "product_id"))
     private List<ProductUnit> units = new ArrayList<>();
 
+    /** Values of custom fields by key, as {@code CustomAttributes} checked them (decision 32). */
+    @Convert(converter = CustomAttributesConverter.class)
+    @ColumnTransformer(write = "cast(? as jsonb)")
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private Map<String, Object> customAttributes = new LinkedHashMap<>();
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -89,6 +100,14 @@ public class Product {
     public void replaceUnits(Collection<ProductUnit> units) {
         this.units.clear();
         this.units.addAll(units);
+    }
+
+    public void setCustomAttributes(Map<String, Object> values) {
+        this.customAttributes = new LinkedHashMap<>(values);
+    }
+
+    public Map<String, Object> getCustomAttributes() {
+        return Collections.unmodifiableMap(customAttributes);
     }
 
     public void setActive(boolean active) {
