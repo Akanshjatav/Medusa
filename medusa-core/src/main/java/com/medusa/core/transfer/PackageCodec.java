@@ -78,6 +78,9 @@ final class PackageCodec {
                     || read.savedViews() == null) {
                 throw invalid("This package is incomplete.");
             }
+            if (read.sections() != null && read.sections().stream().anyMatch(java.util.Objects::isNull)) {
+                throw invalid("This package is incomplete.");
+            }
             return read;
         } catch (JacksonException exception) {
             throw invalid("This package has an entry this version of MEDUSA does not know.");

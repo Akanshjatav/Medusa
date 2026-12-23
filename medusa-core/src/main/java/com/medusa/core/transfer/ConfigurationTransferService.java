@@ -3,7 +3,11 @@ package com.medusa.core.transfer;
 import com.medusa.contracts.metadata.CustomFieldDefinition;
 import com.medusa.contracts.module.ConfigurationDefinition;
 import com.medusa.contracts.module.ConfigurationScope;
+import com.medusa.contracts.module.ModuleStatus;
 import com.medusa.contracts.module.PlatformContract;
+import com.medusa.contracts.transfer.TransferableConfiguration;
+import com.medusa.contracts.transfer.TransferableConfiguration.Action;
+import com.medusa.contracts.transfer.TransferableConfiguration.Planned;
 import com.medusa.core.audit.service.AuditService;
 import com.medusa.core.authorization.PlatformPermissions;
 import com.medusa.core.common.exception.ApiException;
@@ -22,6 +26,7 @@ import com.medusa.core.modules.service.InstalledModules;
 import com.medusa.core.security.CurrentUser;
 import com.medusa.core.transfer.ConfigurationPackage.Definition;
 import com.medusa.core.transfer.ConfigurationPackage.Field;
+import com.medusa.core.transfer.ConfigurationPackage.Section;
 import com.medusa.core.transfer.ConfigurationPackage.Setting;
 import com.medusa.core.transfer.ConfigurationPackage.Source;
 import com.medusa.core.transfer.ConfigurationPackage.View;
@@ -39,6 +44,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
@@ -69,6 +75,8 @@ public class ConfigurationTransferService {
     private final CustomFieldStore fieldStore;
     private final CustomFieldService fields;
     private final SavedViewService views;
+    private final List<TransferableConfiguration> moduleParts;
+    private final ModuleStatus moduleStatus;
     private final JdbcClient jdbc;
     private final AuditService audit;
     private final Clock clock;
@@ -76,7 +84,8 @@ public class ConfigurationTransferService {
     ConfigurationTransferService(TransferProperties properties, InstanceProperties instance,
             InstalledModules installed, ConfigurationValues values, ConfigurationService configuration,
             CustomizableEntityRegistry entities, CustomFieldStore fieldStore, CustomFieldService fields,
-            SavedViewService views, JdbcClient jdbc, AuditService audit, Clock clock) {
+            SavedViewService views, ObjectProvider<TransferableConfiguration> moduleParts, ModuleStatus moduleStatus,
+            JdbcClient jdbc, AuditService audit, Clock clock) {
         this.properties = properties;
         this.instance = instance;
         this.installed = installed;
@@ -86,6 +95,8 @@ public class ConfigurationTransferService {
         this.fieldStore = fieldStore;
         this.fields = fields;
         this.views = views;
+        this.moduleParts = moduleParts.orderedStream().toList();
+        this.moduleStatus = moduleStatus;
         this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
@@ -125,13 +136,20 @@ public class ConfigurationTransferService {
                     return new View(view.list(), view.name(), cleaned.settings(), cleaned.omitted());
                 })
                 .toList();
+        List<Section> sections = moduleParts.stream()
+                .filter(part -> moduleStatus.isActive(part.moduleId()))
+                .sorted(java.util.Comparator.comparing(TransferableConfiguration::kind))
+                .map(part -> new Section(part.moduleId(), part.kind(), part.export(caller.organizationId())))
+                .filter(section -> !section.items().isEmpty())
+                .toList();
         ConfigurationPackage content = new ConfigurationPackage(ConfigurationPackage.FORMAT,
                 ConfigurationPackage.FORMAT_VERSION,
                 new Source(instance.id(), PlatformContract.VERSION, clock.instant(), modules),
-                settings, customFields, savedViews);
+                settings, customFields, savedViews, sections);
         audit.record("platform.configuration.exported", caller.id(), caller.organizationId(), "configuration",
                 settings.size() + " settings, " + customFields.size() + " custom fields, " + savedViews.size()
-                        + " shared views");
+                        + " shared views, " + sections.stream().mapToInt(section -> section.items().size()).sum()
+                        + " module items");
         String stamp = content.source().exportedAt().toString().replaceAll("[^0-9T]", "").substring(0, 13);
         return new Export("medusa-configuration-" + instance.id() + "-" + stamp + ".json",
                 PackageCodec.write(content, key));
@@ -207,7 +225,10 @@ public class ConfigurationTransferService {
 
     private Plan plan(CurrentUser caller, ConfigurationPackage content) {
         Plan plan = new Plan(content);
-        if (content.settings().size() + content.customFields().size() + content.savedViews().size() > MAX_ITEMS) {
+        int moduleItems = sections(content).stream()
+                .mapToInt(section -> section.items() == null ? 0 : section.items().size()).sum();
+        if (content.settings().size() + content.customFields().size() + content.savedViews().size()
+                + moduleItems > MAX_ITEMS) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "INVALID_PACKAGE",
                     "A configuration package has at most " + MAX_ITEMS + " items.");
         }
@@ -216,7 +237,41 @@ public class ConfigurationTransferService {
         planSettings(plan, caller, content.settings(), incompatible);
         planFields(plan, caller, content.customFields(), incompatible);
         planViews(plan, caller, content.savedViews());
+        planSections(plan, caller, sections(content), incompatible);
         return plan;
+    }
+
+    private static List<Section> sections(ConfigurationPackage content) {
+        return content.sections() == null ? List.of() : content.sections();
+    }
+
+    /** What modules move themselves, checked by the modules (decision 54). */
+    private void planSections(Plan plan, CurrentUser caller, List<Section> sections, Set<String> incompatible) {
+        Set<String> seen = new HashSet<>();
+        for (Section section : sections) {
+            String kind = Objects.requireNonNullElse(section.kind(), "?");
+            Optional<TransferableConfiguration> part = moduleParts.stream()
+                    .filter(candidate -> candidate.kind().equals(kind)).findFirst();
+            if (part.isEmpty() || !Objects.equals(part.get().moduleId(), section.module())) {
+                plan.blocked("MODULE_ITEM", kind, "No installed module here takes these items.");
+            } else if (!seen.add(kind)) {
+                plan.blocked("MODULE_ITEM", kind, "The package has these items twice.");
+            } else if (incompatible.contains(section.module())) {
+                plan.blocked("MODULE_ITEM", kind, "The module's version here is not compatible.");
+            } else if (!moduleStatus.isActive(section.module())) {
+                plan.blocked("MODULE_ITEM", kind, "Switch on the module " + section.module() + " first.");
+            } else if (section.items() == null || section.items().stream().anyMatch(Objects::isNull)) {
+                plan.blocked("MODULE_ITEM", kind, "The package has an empty item.");
+            } else {
+                for (Planned planned : part.get().plan(caller, section.items())) {
+                    plan.add(kind, planned.name(), planned.action().name(), planned.detail());
+                    if (planned.action() == Action.CREATE || planned.action() == Action.UPDATE) {
+                        plan.needs.add(part.get().permission());
+                        plan.actions.add(planned.apply());
+                    }
+                }
+            }
+        }
     }
 
     /** A package from a newer platform, or another major version, may hold what this one cannot check. */

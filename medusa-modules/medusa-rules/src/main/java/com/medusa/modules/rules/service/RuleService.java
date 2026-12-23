@@ -212,9 +212,25 @@ public class RuleService {
     private void describe(Rule rule, RulePoint point, String name, String description, int priority,
             Condition condition, RuleActionType action, String role, String message, AuthenticatedUser caller,
             Instant now) {
+        Checked checked = check(point, condition, action, role);
+        if (!checked.problems().isEmpty()) {
+            throw invalid(String.join(" ", checked.problems()));
+        }
+        rule.describe(name.strip(), description == null || description.isBlank() ? null : description.strip(),
+                priority, ConditionJson.write(checked.condition()), action, checked.role(), message.strip(),
+                caller.id(), now);
+    }
+
+    /** A rule's condition and role in their fixed forms, and what is wrong with them. */
+    record Checked(Condition condition, String role, List<String> problems) {
+    }
+
+    Checked check(RulePoint point, Condition condition, RuleActionType action, String role) {
         List<String> problems = new ArrayList<>();
         Condition fixed = condition == null ? null : ConditionCheck.check(condition, facts(point), problems);
-        if (!point.actions().contains(action)) {
+        if (action == null) {
+            problems.add("Choose what the rule does.");
+        } else if (!point.actions().contains(action)) {
             problems.add("This point cannot " + describe(action) + ".");
         }
         String code = role == null || role.isBlank() ? null : role.strip().toLowerCase(Locale.ROOT);
@@ -225,11 +241,7 @@ public class RuleService {
         } else if (code != null && !directory.roleExists(code)) {
             problems.add("There is no role '" + code + "'.");
         }
-        if (!problems.isEmpty()) {
-            throw invalid(String.join(" ", problems));
-        }
-        rule.describe(name.strip(), description == null || description.isBlank() ? null : description.strip(),
-                priority, ConditionJson.write(fixed), action, code, message.strip(), caller.id(), now);
+        return new Checked(fixed, code, problems);
     }
 
     private static String describe(RuleActionType action) {

@@ -12,7 +12,8 @@ import java.util.Map;
 /**
  * What a configuration package holds. Everything is named by module, key and name, never by a
  * database ID, so it means the same in every installation. Business records, users, personal
- * views, drafts and secrets are never part of it.
+ * views, drafts and secrets are never part of it. {@code sections} hold what modules move
+ * themselves (decision 54); packages from before it have none.
  */
 public record ConfigurationPackage(
         String format,
@@ -20,7 +21,8 @@ public record ConfigurationPackage(
         Source source,
         List<Setting> settings,
         List<Field> customFields,
-        List<View> savedViews) {
+        List<View> savedViews,
+        List<Section> sections) {
 
     static final String FORMAT = "medusa.configuration";
     static final int FORMAT_VERSION = 1;
@@ -81,5 +83,9 @@ public record ConfigurationPackage(
      *     between installations
      */
     public record View(String list, String name, Map<String, Object> settings, List<String> omitted) {
+    }
+
+    /** The items of one kind that a module moves, such as its approval flows. */
+    public record Section(String module, String kind, List<Map<String, Object>> items) {
     }
 }

@@ -21,6 +21,12 @@ public interface RuleRepository extends Repository<Rule, UUID> {
 
     Optional<Rule> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
+    Optional<Rule> findByOrganizationIdAndKey(UUID organizationId, String key);
+
+    List<Rule> findByOrganizationIdOrderByPointAscPriorityAscKeyAsc(UUID organizationId);
+
+    List<Rule> findByOrganizationIdAndPointAndActiveTrue(UUID organizationId, String point);
+
     boolean existsByOrganizationIdAndKey(UUID organizationId, String key);
 
     boolean existsByOrganizationIdAndPointAndPriorityAndActiveTrueAndIdNot(UUID organizationId, String point,

@@ -22,6 +22,10 @@ public interface WorkflowDefinitionRepository extends Repository<WorkflowDefinit
 
     Optional<WorkflowDefinition> findByOrganizationIdAndSubjectType(UUID organizationId, String subjectType);
 
+    Optional<WorkflowDefinition> findByOrganizationIdAndKey(UUID organizationId, String key);
+
+    java.util.List<WorkflowDefinition> findByOrganizationIdOrderByKey(UUID organizationId);
+
     boolean existsByOrganizationIdAndKey(UUID organizationId, String key);
 
     boolean existsByOrganizationIdAndSubjectType(UUID organizationId, String subjectType);
