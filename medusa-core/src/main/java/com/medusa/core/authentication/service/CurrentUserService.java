@@ -7,6 +7,7 @@ import com.medusa.core.security.CurrentUser;
 import com.medusa.core.users.entity.User;
 import com.medusa.core.users.repository.UserRepository;
 import com.medusa.core.users.repository.UserRoleRepository;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +38,10 @@ public class CurrentUserService {
                 new CurrentUserResponse.OrganizationSummary(
                         organization.getId(), organization.getCode(), organization.getName()),
                 userRoles.findRoleCodes(user.getId()),
-                userRoles.findPermissionKeys(user.getId()).stream().sorted().toList());
+                // None until a temporary password is replaced, as on every request (decision 56).
+                user.isMustChangePassword()
+                        ? List.of()
+                        : userRoles.findPermissionKeys(user.getId()).stream().sorted().toList(),
+                user.isMustChangePassword());
     }
 }

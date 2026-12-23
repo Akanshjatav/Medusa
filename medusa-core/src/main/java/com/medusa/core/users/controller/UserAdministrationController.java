@@ -4,6 +4,7 @@ import com.medusa.core.common.response.PageResponse;
 import com.medusa.core.security.CurrentUser;
 import com.medusa.core.users.dto.AssignRolesRequest;
 import com.medusa.core.users.dto.CreateUserRequest;
+import com.medusa.core.users.dto.PasswordResetRequest;
 import com.medusa.core.users.dto.UserResponse;
 import com.medusa.core.users.service.UserAdministrationService;
 import jakarta.validation.Valid;
@@ -62,6 +63,17 @@ class UserAdministrationController {
     @PostMapping("/{id}/activate")
     UserResponse activate(@AuthenticationPrincipal CurrentUser currentUser, @PathVariable UUID id) {
         return service.activate(currentUser, id);
+    }
+
+    @PostMapping("/{id}/password")
+    UserResponse resetPassword(@AuthenticationPrincipal CurrentUser currentUser, @PathVariable UUID id,
+            @Valid @RequestBody PasswordResetRequest request) {
+        return service.resetPassword(currentUser, id, request.temporaryPassword());
+    }
+
+    @PostMapping("/{id}/unlock")
+    UserResponse unlock(@AuthenticationPrincipal CurrentUser currentUser, @PathVariable UUID id) {
+        return service.unlock(currentUser, id);
     }
 
     @PostMapping("/{id}/deactivate")

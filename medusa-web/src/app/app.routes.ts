@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { requireLogin, skipLoginWhenLoggedIn } from './core/auth/auth.guard';
+import { requireLogin, requirePasswordChange, skipLoginWhenLoggedIn } from './core/auth/auth.guard';
 import { requireAnyPermission, requirePermission } from './core/auth/permission.guard';
 import { Permissions } from './core/auth/permissions';
 import { FrontendModuleManifest } from './core/modules/frontend-module';
@@ -13,6 +13,13 @@ export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes
       title: 'Log in | MEDUSA',
       canActivate: [skipLoginWhenLoggedIn],
       loadComponent: () => import('./features/login/login').then((m) => m.Login),
+    },
+    {
+      path: 'choose-password',
+      title: 'Choose a new password | MEDUSA',
+      canActivate: [requirePasswordChange],
+      loadComponent: () =>
+        import('./features/account/choose-password').then((m) => m.ChoosePassword),
     },
     {
       path: 'unavailable',
@@ -30,6 +37,12 @@ export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes
           pathMatch: 'full',
           title: 'Dashboard | MEDUSA',
           loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+        },
+        {
+          path: 'account/password',
+          title: 'Change password | MEDUSA',
+          loadComponent: () =>
+            import('./features/account/change-password').then((m) => m.ChangePassword),
         },
         {
           path: 'admin/modules',

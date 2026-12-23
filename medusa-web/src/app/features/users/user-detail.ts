@@ -10,6 +10,7 @@ import { ActionState } from '../../core/ui/action-state';
 import { ConfirmDialog, ConfirmDialogData } from '../../core/ui/confirm-dialog';
 import { PageHeader } from '../../core/ui/page-header';
 import { AssignRolesDialog } from './assign-roles-dialog';
+import { ResetPasswordDialog } from './reset-password-dialog';
 import { User, UserApi } from './user-api';
 
 /** Set by the new-user page: a new user has no roles, so choosing them is the next step. */
@@ -40,6 +41,7 @@ export class UserDetail {
   protected readonly state = new ActionState();
   protected readonly mayActivate = this.auth.hasPermission(Permissions.userActivate);
   protected readonly mayDeactivate = this.auth.hasPermission(Permissions.userDeactivate);
+  protected readonly mayResetPassword = this.auth.hasPermission(Permissions.userResetPassword);
   protected readonly mayAssignRoles =
     this.auth.hasPermission(Permissions.userAssignRoles) &&
     this.auth.hasPermission(Permissions.roleRead);
@@ -65,6 +67,21 @@ export class UserDetail {
       return;
     }
     this.user.set(changed);
+  }
+
+  protected async resetPassword(user: User): Promise<void> {
+    const dialog = this.dialog.open<ResetPasswordDialog, User, User>(ResetPasswordDialog, {
+      data: user,
+      width: '28rem',
+    });
+    const changed = await firstValueFrom(dialog.afterClosed());
+    if (changed) {
+      this.user.set(changed);
+    }
+  }
+
+  protected async unlock(user: User): Promise<void> {
+    await this.state.run(async () => this.user.set(await this.api.unlock(user.id)));
   }
 
   protected async deactivate(user: User): Promise<void> {

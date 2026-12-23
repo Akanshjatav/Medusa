@@ -53,6 +53,10 @@
             <div>{{ user.email }}</div>
             <div>{{ user.organization.name }}</div>
           </div>
+          <a mat-menu-item routerLink="/account/password">
+            <app-icon name="lock" />
+            Change password
+          </a>
           <button mat-menu-item type="button" (click)="logout()">
             <app-icon name="logout" />
             Log out

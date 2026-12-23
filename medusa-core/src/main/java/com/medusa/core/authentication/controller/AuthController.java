@@ -3,9 +3,12 @@ package com.medusa.core.authentication.controller;
 import com.medusa.core.authentication.dto.CurrentUserResponse;
 import com.medusa.core.authentication.dto.LoginRequest;
 import com.medusa.core.authentication.dto.LoginResponse;
+import com.medusa.core.authentication.dto.PasswordChangeRequest;
 import com.medusa.core.authentication.service.CurrentUserService;
 import com.medusa.core.authentication.service.LoginService;
+import com.medusa.core.authentication.service.PasswordChangeService;
 import com.medusa.core.security.CurrentUser;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,16 +26,32 @@ class AuthController {
 
     private final LoginService loginService;
     private final CurrentUserService currentUserService;
+    private final PasswordChangeService passwords;
 
-    AuthController(LoginService loginService, CurrentUserService currentUserService) {
+    AuthController(LoginService loginService, CurrentUserService currentUserService,
+            PasswordChangeService passwords) {
         this.loginService = loginService;
         this.currentUserService = currentUserService;
+        this.passwords = passwords;
     }
 
+    /**
+     * The address is the connection's. Behind a trusted proxy, set {@code server.forward-headers-strategy}
+     * so it is the caller's (decision 56).
+     */
     @PostMapping("/login")
-    LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        Jwt token = loginService.login(request.username(), request.password());
-        return new LoginResponse(token.getTokenValue(), "Bearer", token.getExpiresAt());
+    LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        LoginService.Login login = loginService.login(request.username(), request.password(), http.getRemoteAddr());
+        Jwt token = login.token();
+        return new LoginResponse(token.getTokenValue(), "Bearer", token.getExpiresAt(), login.passwordChangeRequired());
+    }
+
+    /** Changes your own password. Other tokens of yours stop working; use the one returned. */
+    @PostMapping("/password")
+    LoginResponse changePassword(@AuthenticationPrincipal CurrentUser currentUser,
+            @Valid @RequestBody PasswordChangeRequest request) {
+        Jwt token = passwords.change(currentUser, request.currentPassword(), request.newPassword());
+        return new LoginResponse(token.getTokenValue(), "Bearer", token.getExpiresAt(), false);
     }
 
     /**

@@ -13,6 +13,21 @@
         Change roles
       </button>
     }
+    @if (user.lockedUntil && mayActivate) {
+      <button matButton="outlined" type="button" [disabled]="state.busy()" (click)="unlock(user)">
+        Unlock
+      </button>
+    }
+    @if (mayResetPassword && !isSelf(user)) {
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="resetPassword(user)"
+      >
+        Reset password
+      </button>
+    }
     @if (!user.active && mayActivate) {
       <button
         matButton="filled"
@@ -58,6 +73,18 @@
         <dt>Status</dt>
         <dd>{{ user.active ? 'Active' : 'Deactivated. This user cannot log in.' }}</dd>
       </div>
+      @if (user.lockedUntil) {
+        <div>
+          <dt>Locked</dt>
+          <dd>Until {{ user.lockedUntil | date: 'medium' }}, after too many wrong passwords.</dd>
+        </div>
+      }
+      @if (user.passwordChangeRequired) {
+        <div>
+          <dt>Password</dt>
+          <dd>Temporary. They choose their own at the next login.</dd>
+        </div>
+      }
       <div>
         <dt>Created</dt>
         <dd>{{ user.createdAt | date: 'medium' }}</dd>

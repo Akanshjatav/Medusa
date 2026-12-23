@@ -11,6 +11,10 @@ export interface User {
   readonly active: boolean;
   /** Role codes. */
   readonly roles: readonly string[];
+  /** Set while too many wrong passwords keep the account locked. */
+  readonly lockedUntil?: string | null;
+  /** The user must choose a new password at the next login. */
+  readonly passwordChangeRequired?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -71,6 +75,16 @@ export class UserApi {
 
   roles(): Promise<Role[]> {
     return firstValueFrom(this.http.get<Role[]>(`${this.platform}/roles`));
+  }
+
+  resetPassword(id: string, temporaryPassword: string): Promise<User> {
+    return firstValueFrom(
+      this.http.post<User>(`${this.platform}/users/${id}/password`, { temporaryPassword }),
+    );
+  }
+
+  unlock(id: string): Promise<User> {
+    return firstValueFrom(this.http.post<User>(`${this.platform}/users/${id}/unlock`, null));
   }
 
   assignRoles(id: string, roleIds: readonly string[]): Promise<User> {

@@ -5,6 +5,7 @@ export const Permissions = {
   userActivate: 'platform.user.activate',
   userDeactivate: 'platform.user.deactivate',
   userAssignRoles: 'platform.user.assign-roles',
+  userResetPassword: 'platform.user.reset-password',
   roleRead: 'platform.role.read',
   roleManage: 'platform.role.manage',
   moduleRead: 'platform.module.read',

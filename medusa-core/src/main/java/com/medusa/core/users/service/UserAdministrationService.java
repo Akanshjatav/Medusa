@@ -17,7 +17,7 @@ import com.medusa.core.users.entity.UserRole;
 import com.medusa.core.users.repository.UserOrganizationRepository;
 import com.medusa.core.users.repository.UserRepository;
 import com.medusa.core.users.repository.UserRoleRepository;
-import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -40,9 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class UserAdministrationService {
-
-    /** BCrypt ignores or rejects anything longer. */
-    private static final int MAX_PASSWORD_BYTES = 72;
 
     private final UserRepository users;
     private final OrganizationRepository organizations;
@@ -91,10 +88,7 @@ public class UserAdministrationService {
     @PreAuthorize("hasAuthority('" + PlatformPermissions.USER_CREATE + "')")
     @Transactional
     public UserResponse create(CurrentUser caller, CreateUserRequest request) {
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST, "PASSWORD_TOO_LONG", "The password is too long once encoded.");
-        }
+        Passwords.requireEncodable(request.password());
         if (users.existsByUsername(User.normalize(request.username()))) {
             throw new ApiException(HttpStatus.CONFLICT, "USERNAME_TAKEN", "This username is already in use.");
         }
@@ -123,6 +117,42 @@ public class UserAdministrationService {
             user.activate();
             users.flush();
             record(caller, "user.activated", user, null);
+        }
+        return describe(user);
+    }
+
+    /**
+     * Sets a temporary password that the user must replace at the next login; their tokens stop
+     * working and a lock is lifted (decision 56). Not for yourself, and only for people whose
+     * permissions you hold all of: a reset must not open a stronger account.
+     */
+    @PreAuthorize("hasAuthority('" + PlatformPermissions.USER_RESET_PASSWORD + "')")
+    @Transactional
+    public UserResponse resetPassword(CurrentUser caller, UUID userId, String temporaryPassword) {
+        Passwords.requireEncodable(temporaryPassword);
+        if (userId.equals(caller.id())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "OWN_PASSWORD",
+                    "Change your own password from your account menu.");
+        }
+        find(caller, userId);
+        User user = users.lockById(userId).orElseThrow();
+        held.require(caller, userRoles.findPermissionKeys(user.getId()));
+        user.changePassword(passwordEncoder.encode(temporaryPassword), true, Instant.now());
+        users.flush();
+        record(caller, "user.password-reset", user, null);
+        return describe(user);
+    }
+
+    /** Lifts a lock from too many wrong passwords. */
+    @PreAuthorize("hasAuthority('" + PlatformPermissions.USER_ACTIVATE + "')")
+    @Transactional
+    public UserResponse unlock(CurrentUser caller, UUID userId) {
+        find(caller, userId);
+        User user = users.lockById(userId).orElseThrow();
+        if (user.isLocked(Instant.now())) {
+            user.unlock();
+            users.flush();
+            record(caller, "user.unlocked", user, null);
         }
         return describe(user);
     }

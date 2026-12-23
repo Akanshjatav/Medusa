@@ -9,13 +9,34 @@ export const requireLogin: CanActivateFn & CanActivateChildFn = async (_route, s
   const auth = inject(AuthService);
   const router = inject(Router);
   try {
-    return (await auth.restore()) || loginUrl(router, state.url);
+    if (!(await auth.restore())) {
+      return loginUrl(router, state.url);
+    }
+    // After an administrator reset, nothing else works until a new password is chosen.
+    return auth.user()?.passwordChangeRequired ? router.createUrlTree([CHOOSE_PASSWORD_URL]) : true;
   } catch (error) {
     if (error instanceof HttpErrorResponse && error.status === 401) {
       auth.logout();
       return loginUrl(router, state.url);
     }
     return router.createUrlTree(['/unavailable'], { queryParams: { returnUrl: state.url } });
+  }
+};
+
+export const CHOOSE_PASSWORD_URL = '/choose-password';
+
+/** The page for choosing a new password after a reset: only for people who must. */
+export const requirePasswordChange: CanActivateFn = async (_route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  try {
+    if (!(await auth.restore())) {
+      return loginUrl(router, state.url);
+    }
+    return auth.user()?.passwordChangeRequired ? true : router.createUrlTree(['/']);
+  } catch {
+    auth.logout();
+    return loginUrl(router, '/');
   }
 };
 

@@ -141,6 +141,12 @@ a {
   margin-top: 1.25rem;
 }
 
+.success {
+  margin: 0 0 1rem;
+  color: var(--mds-accent-text);
+  font-weight: 500;
+}
+
 .error {
   color: var(--mat-sys-error);
 

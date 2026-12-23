@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.medusa.core.users.entity.User;
 import com.medusa.core.users.repository.UserRepository;
 import com.medusa.core.users.repository.UserRoleRepository;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -40,6 +42,7 @@ class IdentityBootstrapIT {
                             "platform.user.activate",
                             "platform.user.deactivate",
                             "platform.user.assign-roles",
+                            "platform.user.reset-password",
                             "platform.role.read",
                             "platform.role.manage",
                             "platform.module.read",
@@ -66,7 +69,7 @@ class IdentityBootstrapIT {
             assertThat(count(jdbc, "organizations")).isEqualTo(1);
             assertThat(count(jdbc, "roles")).isEqualTo(1);
             assertThat(count(jdbc, "user_roles")).isEqualTo(1);
-            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(17);
+            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(18);
             assertThat(count(jdbc, "role_permissions")).isEqualTo(count(jdbc, "permissions"));
         }
     }
@@ -75,10 +78,53 @@ class IdentityBootstrapIT {
     void otherProfilesRegisterPermissionsButCreateNoUsers() {
         try (ConfigurableApplicationContext context = start("production", "unused")) {
             JdbcClient jdbc = context.getBean(JdbcClient.class);
-            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(17);
+            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(18);
             assertThat(count(jdbc, "users")).isZero();
             assertThat(count(jdbc, "organizations")).isZero();
         }
+    }
+
+    /** Decision 56: the first administrator outside dev, once, from a password file. */
+    @Test
+    void theFirstAdministratorComesFromAPasswordFileOnlyWhileThereAreNoUsers() throws Exception {
+        Path file = Files.createTempFile("medusa-first-admin", ".txt");
+        try {
+            Files.writeString(file, "short\n");
+            assertThatThrownBy(() -> startWithAdmin(file)).hasStackTraceContaining("12 to 72 characters");
+            assertThatThrownBy(() -> TestInstance.start(postgres, "--spring.profiles.active=production",
+                    "--medusa.initial-admin.username=owner"))
+                    .hasStackTraceContaining("needs email and password-file");
+
+            Files.writeString(file, "a first long password\n");
+            String hash;
+            try (ConfigurableApplicationContext context = startWithAdmin(file)) {
+                User owner = context.getBean(UserRepository.class).findByUsername("owner").orElseThrow();
+                assertThat(owner.isMustChangePassword()).isTrue();
+                assertThat(context.getBean(PasswordEncoder.class)
+                        .matches("a first long password", owner.getPasswordHash())).isTrue();
+                assertThat(context.getBean(UserRoleRepository.class).findRoleCodes(owner.getId()))
+                        .containsExactly("platform-administrator");
+                hash = owner.getPasswordHash();
+            }
+
+            Files.writeString(file, "another long password\n");
+            try (ConfigurableApplicationContext context = startWithAdmin(file)) {
+                JdbcClient jdbc = context.getBean(JdbcClient.class);
+                assertThat(count(jdbc, "users")).isEqualTo(1);
+                assertThat(count(jdbc, "organizations")).isEqualTo(1);
+                assertThat(context.getBean(UserRepository.class).findByUsername("owner").orElseThrow()
+                        .getPasswordHash()).isEqualTo(hash);
+            }
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    private ConfigurableApplicationContext startWithAdmin(Path file) {
+        return TestInstance.start(postgres, "--spring.profiles.active=production",
+                "--medusa.initial-admin.username=Owner",
+                "--medusa.initial-admin.email=owner@example.com",
+                "--medusa.initial-admin.password-file=" + file);
     }
 
     @Test

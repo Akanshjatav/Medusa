@@ -73,7 +73,8 @@ class AuthenticationIT {
         assertThat(body.get("organization").get("code").asString()).isEqualTo("default");
         assertThat(body.get("roles").get(0).asString()).isEqualTo("platform-administrator");
         assertThat(body.get("permissions").toString()).contains("platform.user.read");
-        assertThat(me.body()).doesNotContainIgnoringCase("password");
+        // Only the flag and the reset permission name the password: no password and no hash.
+        assertThat(me.body().replace("passwordChangeRequired", "").replace("reset-password", "")).doesNotContainIgnoringCase("password").doesNotContain("$2");
     }
 
     @Test

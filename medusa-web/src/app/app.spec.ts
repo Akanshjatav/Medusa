@@ -238,7 +238,9 @@ describe('the application', () => {
     page().querySelector<HTMLButtonElement>('.account')!.click();
     await harness.fixture.whenStable();
     expect(text()).toContain('sam@example.com');
-    document.querySelector<HTMLButtonElement>('[mat-menu-item]')!.click();
+    Array.from(document.querySelectorAll<HTMLElement>('[mat-menu-item]'))
+      .find((item) => item.textContent.trim() === 'Log out')!
+      .click();
 
     await vi.waitFor(() => expect(url()).toBe('/login'));
     expect(TestBed.inject(TokenStore).get()).toBeUndefined();
@@ -530,6 +532,42 @@ describe('the application', () => {
 
       await vi.waitFor(() => expect(text()).toContain('Roles of lee'));
       expect(url()).toBe('/admin/users/7');
+    });
+
+    it('resets a password with a temporary one, and unlocks', async () => {
+      await openUser({ ...kim, lockedUntil: '2026-01-02T05:00:00Z' } as typeof kim, [
+        ...PERMISSIONS,
+        'platform.user.reset-password',
+      ]);
+      expect(text()).toContain('after too many wrong passwords');
+      (await button('Unlock')).click();
+      (await request('/platform/users/9/unlock')).flush(kim);
+      await vi.waitFor(() => expect(text()).not.toContain('Unlock'));
+
+      (await button('Reset password')).click();
+      const field = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLInputElement>('app-reset-password-dialog input');
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      field.value = 'short';
+      field.dispatchEvent(new Event('input'));
+      (await dialogButton('Reset password')).click();
+      await vi.waitFor(() => expect(text()).toContain('Use 12 to 72 characters.'));
+      http.expectNone(`${API}/platform/users/9/password`);
+
+      field.value = 'a temporary password';
+      field.dispatchEvent(new Event('input'));
+      (await dialogButton('Reset password')).click();
+      const reset = await request('/platform/users/9/password');
+      expect(reset.request.body).toEqual({ temporaryPassword: 'a temporary password' });
+      reset.flush({ ...kim, passwordChangeRequired: true });
+      await vi.waitFor(() => expect(text()).toContain('They choose their own at the next login.'));
+    });
+
+    it('never offers to reset your own password', async () => {
+      await openUser(sam, [...PERMISSIONS, 'platform.user.reset-password']);
+      expect(text()).not.toContain('Reset password');
     });
 
     it('replaces the roles of a user', async () => {

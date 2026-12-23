@@ -11,6 +11,10 @@ public record UserResponse(
         String email,
         boolean active,
         List<String> roles,
+        /** Set while too many wrong passwords keep the account locked. */
+        Instant lockedUntil,
+        /** The user must choose a new password at the next login. */
+        boolean passwordChangeRequired,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -21,6 +25,8 @@ public record UserResponse(
                 user.getEmail(),
                 user.isActive(),
                 roles,
+                user.isLocked(Instant.now()) ? user.getLockedUntil() : null,
+                user.isMustChangePassword(),
                 user.getCreatedAt(),
                 user.getUpdatedAt());
     }

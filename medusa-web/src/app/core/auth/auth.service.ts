@@ -28,6 +28,18 @@ export class AuthService {
     }
   }
 
+  /**
+   * Changes your own password. The backend stops accepting your other tokens, so the one it returns
+   * replaces the stored token.
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    const response = await firstValueFrom(
+      this.http.post<LoginResponse>(`${this.api}/password`, { currentPassword, newPassword }),
+    );
+    this.tokens.set(response.accessToken, response.expiresAt);
+    await this.loadUser();
+  }
+
   /** Forgets the token. The backend keeps no session, so there is nothing to end there. */
   logout(): void {
     this.tokens.clear();

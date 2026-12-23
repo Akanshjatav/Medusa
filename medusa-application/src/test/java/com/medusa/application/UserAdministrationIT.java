@@ -80,7 +80,8 @@ class UserAdministrationIT {
         assertThat(user.get("email").asString()).isEqualTo("sam@example.com");
         assertThat(user.get("active").asBoolean()).isTrue();
         assertThat(user.get("roles").isEmpty()).isTrue();
-        assertThat(created.body()).doesNotContainIgnoringCase("password");
+        assertThat(created.body().replace("passwordChangeRequired", "")).doesNotContainIgnoringCase("password")
+                .doesNotContain("$2");
         assertThat(json(get(app, USERS + "/" + user.get("id").asString(), admin))).isEqualTo(user);
 
         JsonNode me = json(get(app, "/api/v1/auth/me", token(app, "sam")));

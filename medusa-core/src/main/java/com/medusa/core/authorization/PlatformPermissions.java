@@ -15,6 +15,7 @@ public final class PlatformPermissions {
     public static final String USER_ACTIVATE = "platform.user.activate";
     public static final String USER_DEACTIVATE = "platform.user.deactivate";
     public static final String USER_ASSIGN_ROLES = "platform.user.assign-roles";
+    public static final String USER_RESET_PASSWORD = "platform.user.reset-password";
     public static final String ROLE_READ = "platform.role.read";
     public static final String ROLE_MANAGE = "platform.role.manage";
 
@@ -37,6 +38,7 @@ public final class PlatformPermissions {
             entry(USER_ACTIVATE, "Activate users"),
             entry(USER_DEACTIVATE, "Deactivate users"),
             entry(USER_ASSIGN_ROLES, "Change the roles of users"),
+            entry(USER_RESET_PASSWORD, "Set a temporary password for users, who must then choose their own"),
             entry(ROLE_READ, "View roles"),
             entry(ROLE_MANAGE, "Create, change and delete the organization's roles"),
             entry(MODULE_READ, "View modules"),
