@@ -5,10 +5,19 @@ import com.medusa.contracts.module.ModuleDescriptor;
 import com.medusa.contracts.module.PermissionDefinition;
 import com.medusa.contracts.module.PlatformContract;
 import com.medusa.contracts.module.PlatformModule;
+import com.medusa.modules.workflow.api.ApprovalOutcome;
+import com.medusa.modules.workflow.api.ApprovalOutcomes;
+import com.medusa.modules.workflow.api.FactDefinition;
+import com.medusa.modules.workflow.api.FactType;
+import com.medusa.modules.workflow.api.WorkflowSubject;
+import com.medusa.modules.workflow.api.WorkflowSubjects;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Modules that exist only in tests. This package is outside the application's component scan, so a
@@ -103,5 +112,54 @@ public final class TestModules {
 
     private static ModuleDescriptor describe(String id, String version) {
         return new ModuleDescriptor(id, id, "A module for tests", version, PlatformContract.VERSION);
+    }
+
+    /** Lets the sample module's records be approved, as a module would by naming them. */
+    @Configuration(proxyBeanMethods = false)
+    public static class ApprovableRecords {
+
+        public static final String SUBJECT = "sample.record";
+
+        /** What approvals told the sample module, in order. */
+        public static final List<ApprovalOutcome> OUTCOMES = new CopyOnWriteArrayList<>();
+
+        /** When set, the sample module refuses every outcome, as a module whose record cannot change. */
+        public static volatile boolean refuse;
+
+        @Bean
+        ApprovalOutcomes sampleOutcomes() {
+            return new ApprovalOutcomes() {
+                @Override
+                public String subjectType() {
+                    return SUBJECT;
+                }
+
+                @Override
+                public void approved(ApprovalOutcome outcome) {
+                    seen(outcome);
+                }
+
+                @Override
+                public void rejected(ApprovalOutcome outcome) {
+                    seen(outcome);
+                }
+
+                private void seen(ApprovalOutcome outcome) {
+                    if (refuse) {
+                        throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "The record cannot change now.");
+                    }
+                    OUTCOMES.add(outcome);
+                }
+            };
+        }
+
+        @Bean
+        WorkflowSubjects sampleRecords() {
+            return () -> List.of(new WorkflowSubject(SUBJECT, "medusa-sample", "Sample records", List.of(
+                    new FactDefinition("amount", "Amount", FactType.NUMBER),
+                    new FactDefinition("category", "Category", FactType.TEXT),
+                    new FactDefinition("urgent", "Urgent", FactType.BOOLEAN),
+                    new FactDefinition("neededBy", "Needed by", FactType.DATE))));
+        }
     }
 }

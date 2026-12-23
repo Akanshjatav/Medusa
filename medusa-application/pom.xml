@@ -61,6 +61,11 @@
             <artifactId>medusa-planning</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <dependency>
+            <groupId>com.medusa</groupId>
+            <artifactId>medusa-workflow</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <!-- Comes with medusa-warehouse anyway. Named here so the integration tests can call the
              lookup that other modules use; it must stay runtime, not test, or the jar loses it. -->
         <dependency>
@@ -72,6 +77,12 @@
         <dependency>
             <groupId>com.medusa</groupId>
             <artifactId>medusa-inventory-api</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- The same, for the approvals that modules start. -->
+        <dependency>
+            <groupId>com.medusa</groupId>
+            <artifactId>medusa-workflow-api</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>
