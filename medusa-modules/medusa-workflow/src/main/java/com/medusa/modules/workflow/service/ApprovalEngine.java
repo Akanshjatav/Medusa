@@ -205,7 +205,8 @@ class ApprovalEngine {
     }
 
     private void tell(WorkflowInstance instance, AuthenticatedUser by, String comment) {
-        ApprovalOutcome outcome = new ApprovalOutcome(instance.getId(), instance.getSubjectType(),
+        ApprovalOutcome outcome = new ApprovalOutcome(instance.getId(), instance.getOrganizationId(),
+                instance.getSubjectType(),
                 instance.getSubjectId(), instance.getRound(), instance.getStatus(), by, comment);
         outcomes.orderedStream().filter(listener -> instance.getSubjectType().equals(listener.subjectType()))
                 .forEach(listener -> {

@@ -36,6 +36,16 @@
             <groupId>com.medusa</groupId>
             <artifactId>medusa-procurement-api</artifactId>
         </dependency>
+        <!-- Purchase orders are approved through a published flow when there is one (decision 52). -->
+        <dependency>
+            <groupId>com.medusa</groupId>
+            <artifactId>medusa-workflow-api</artifactId>
+        </dependency>
+        <!-- Business rules at submitting and approving an order (decision 53). -->
+        <dependency>
+            <groupId>com.medusa</groupId>
+            <artifactId>medusa-rules-api</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

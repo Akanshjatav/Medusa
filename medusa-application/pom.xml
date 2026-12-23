@@ -66,6 +66,11 @@
             <artifactId>medusa-workflow</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <dependency>
+            <groupId>com.medusa</groupId>
+            <artifactId>medusa-rules</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <!-- Comes with medusa-warehouse anyway. Named here so the integration tests can call the
              lookup that other modules use; it must stay runtime, not test, or the jar loses it. -->
         <dependency>
@@ -83,6 +88,12 @@
         <dependency>
             <groupId>com.medusa</groupId>
             <artifactId>medusa-workflow-api</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- The same, for the business rules that modules check. -->
+        <dependency>
+            <groupId>com.medusa</groupId>
+            <artifactId>medusa-rules-api</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>

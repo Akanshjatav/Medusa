@@ -10,6 +10,11 @@ import com.medusa.modules.procurement.ProcurementModule;
 import com.medusa.modules.procurement.approval.ApprovalPolicy.Decision;
 import com.medusa.modules.procurement.approval.ApprovalSubject;
 import com.medusa.modules.procurement.approval.Approvals;
+import com.medusa.modules.procurement.approval.OrderApprovalFlow;
+import com.medusa.modules.procurement.approval.OrderRules;
+import com.medusa.modules.workflow.api.ApprovalInstance;
+import com.medusa.modules.workflow.api.ApprovalOutcome;
+import com.medusa.modules.workflow.api.ApprovalStatus;
 import com.medusa.modules.procurement.domain.PurchaseOrderStatus;
 import com.medusa.modules.procurement.dto.DecisionRequest;
 import com.medusa.modules.procurement.dto.OrderLineRequest;
@@ -31,6 +36,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -67,18 +73,22 @@ public class PurchaseOrderService {
     private final NumberSequences numbers;
     private final References references;
     private final Approvals approvals;
+    private final OrderApprovalFlow flow;
+    private final OrderRules orderRules;
     private final AuditRecorder audit;
     private final Clock clock;
 
     PurchaseOrderService(PurchaseOrderRepository orders, PurchaseOrderLineRepository lines,
             RequisitionRepository requisitions, NumberSequences numbers, References references, Approvals approvals,
-            AuditRecorder audit, Clock clock) {
+            OrderApprovalFlow flow, OrderRules orderRules, AuditRecorder audit, Clock clock) {
         this.orders = orders;
         this.lines = lines;
         this.requisitions = requisitions;
         this.numbers = numbers;
         this.references = references;
         this.approvals = approvals;
+        this.flow = flow;
+        this.orderRules = orderRules;
         this.audit = audit;
         this.clock = clock;
     }
@@ -168,9 +178,77 @@ public class PurchaseOrderService {
             }
         }
         requireUsable(caller, order, current);
+        Map<String, Object> facts = facts(order, current);
+        orderRules.checkSubmit(caller.organizationId(), facts);
         order.submit(caller.id(), clock.instant());
         audit.record(caller, "procurement.order.submitted", target(order), order.getNumber());
-        return response(caller, orders.saveAndFlush(order));
+        order = orders.saveAndFlush(order);
+        if (flow.applies(caller.organizationId())) {
+            ApprovalInstance approval = flow.start(caller, order.getId(), order.getNumber(), facts);
+            if (approval.status() == ApprovalStatus.APPROVED) {
+                // No step of the flow applies to this order: the flow approves it without anyone.
+                order.decide(true, null, clock.instant(), "Approved by the flow " + approval.definitionKey()
+                        + ": no step applies.");
+                audit.record(caller, "procurement.order.approved", target(order), order.getNumber() + " by the flow");
+                order = orders.saveAndFlush(order);
+            }
+        }
+        return response(caller, order);
+    }
+
+    /**
+     * Applies a decision of the order's flow (decision 52). Runs in the decision's transaction: when
+     * it refuses, the decision is not saved. The approval policies still apply to the person who
+     * decided; a rejection because a step's due time passed has no person.
+     */
+    @Transactional
+    public void decided(ApprovalOutcome outcome) {
+        PurchaseOrder order = orders.lockByIdAndOrganizationId(outcome.subjectId(), outcome.organizationId())
+                .orElseThrow(PurchaseOrderService::notFound);
+        requireStatus(order, EnumSet.of(PurchaseOrderStatus.SUBMITTED), "Only a submitted order can be decided on.");
+        boolean approved = outcome.status() == ApprovalStatus.APPROVED;
+        AuthenticatedUser by = outcome.decidedBy();
+        if (by != null) {
+            List<PurchaseOrderLine> current = lines.findByPurchaseOrderIdOrderByLineNumber(order.getId());
+            approvals.require(by, new ApprovalSubject(ApprovalSubject.Kind.PURCHASE_ORDER, order.getId(),
+                    order.getOrganizationId(), order.getNumber(), order.getCreatedBy(), order.getSubmittedBy(),
+                    total(order, current), order.getCurrency(), order.getSupplierId()),
+                    approved ? Decision.APPROVE : Decision.REJECT);
+            if (approved) {
+                orderRules.checkApprove(by, facts(order, current));
+            }
+        }
+        String note = Texts.optional(outcome.comment());
+        order.decide(approved, by == null ? null : by.id(), clock.instant(), note);
+        audit.record(by == null ? new FlowActor(order.getOrganizationId()) : by,
+                approved ? "procurement.order.approved" : "procurement.order.rejected", target(order),
+                order.getNumber() + " through the flow" + (note == null ? "" : ": " + note));
+        orders.saveAndFlush(order);
+    }
+
+    /** What flows and business rules may look at. */
+    private Map<String, Object> facts(PurchaseOrder order, List<PurchaseOrderLine> current) {
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("total", total(order, current));
+        facts.put("currency", order.getCurrency());
+        facts.put("lines", current.size());
+        facts.put("expectedOn", order.getExpectedOn());
+        facts.put("fromRequisition", order.getRequisitionId() != null);
+        return facts;
+    }
+
+    /** The flow itself, when no person decided. */
+    private record FlowActor(UUID organizationId) implements AuthenticatedUser {
+
+        @Override
+        public UUID id() {
+            return null;
+        }
+
+        @Override
+        public String username() {
+            return "workflow";
+        }
     }
 
     /** Only through the approval policies (decision 36). */
@@ -197,6 +275,9 @@ public class PurchaseOrderService {
     public PurchaseOrderResponse reopen(AuthenticatedUser caller, UUID id) {
         PurchaseOrder order = lock(caller, id);
         requireStatus(order, REOPENABLE, "Only a submitted or rejected order can go back to draft.");
+        if (order.getStatus() == PurchaseOrderStatus.SUBMITTED) {
+            flow.withdraw(caller, order.getId(), "The order went back to draft.");
+        }
         order.reopen();
         audit.record(caller, "procurement.order.reopened", target(order), order.getNumber());
         return response(caller, orders.saveAndFlush(order));
@@ -237,6 +318,9 @@ public class PurchaseOrderService {
         if (received) {
             throw conflict("Goods were received for this order; close it instead.");
         }
+        if (order.getStatus() == PurchaseOrderStatus.SUBMITTED) {
+            flow.withdraw(caller, order.getId(), "The order was cancelled.");
+        }
         order.cancel();
         audit.record(caller, "procurement.order.cancelled", target(order), order.getNumber());
         return response(caller, orders.saveAndFlush(order));
@@ -245,11 +329,17 @@ public class PurchaseOrderService {
     private PurchaseOrderResponse decide(AuthenticatedUser caller, UUID id, Decision decision, String note) {
         PurchaseOrder order = lock(caller, id);
         requireStatus(order, EnumSet.of(PurchaseOrderStatus.SUBMITTED), "Only a submitted order can be decided on.");
+        if (flow.running(order.getOrganizationId(), order.getId()).isPresent()) {
+            throw conflict("This order is being approved through a flow. Decide its task under My tasks.");
+        }
         List<PurchaseOrderLine> current = lines.findByPurchaseOrderIdOrderByLineNumber(order.getId());
         approvals.require(caller, new ApprovalSubject(ApprovalSubject.Kind.PURCHASE_ORDER, order.getId(),
                 order.getOrganizationId(), order.getNumber(), order.getCreatedBy(), order.getSubmittedBy(),
                 total(order, current), order.getCurrency(), order.getSupplierId()), decision);
         boolean approved = decision == Decision.APPROVE;
+        if (approved) {
+            orderRules.checkApprove(caller, facts(order, current));
+        }
         order.decide(approved, caller.id(), clock.instant(), note);
         audit.record(caller, approved ? "procurement.order.approved" : "procurement.order.rejected", target(order),
                 order.getNumber() + (note == null ? "" : ": " + note));
@@ -327,7 +417,7 @@ public class PurchaseOrderService {
                 requisition, described, order.getCreatedAt(), order.getUpdatedAt(), order.getCreatedBy(),
                 order.getSubmittedAt(), order.getSubmittedBy(), order.getDecidedAt(), order.getDecidedBy(),
                 order.getDecisionNote(), order.getOrderedAt(), order.getOrderedBy(), order.getClosedAt(),
-                order.getClosedBy());
+                order.getClosedBy(), flow.latest(organizationId, order.getId()).map(ApprovalInstance::id).orElse(null));
     }
 
     private static String target(PurchaseOrder order) {

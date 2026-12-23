@@ -7,7 +7,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** @param total of the priced lines, rounded to the currency */
+/**
+ * @param total of the priced lines, rounded to the currency
+ * @param approvalId the order's latest approval through a flow; null when it never had one
+ */
 public record PurchaseOrderResponse(
         UUID id,
         String number,
@@ -32,5 +35,6 @@ public record PurchaseOrderResponse(
         Instant orderedAt,
         UUID orderedBy,
         Instant closedAt,
-        UUID closedBy) {
+        UUID closedBy,
+        UUID approvalId) {
 }

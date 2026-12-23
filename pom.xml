@@ -36,6 +36,8 @@
         <module>medusa-modules/medusa-planning</module>
         <module>medusa-modules/medusa-workflow-api</module>
         <module>medusa-modules/medusa-workflow</module>
+        <module>medusa-modules/medusa-rules-api</module>
+        <module>medusa-modules/medusa-rules</module>
         <module>medusa-application</module>
     </modules>
 
@@ -132,6 +134,16 @@
             <dependency>
                 <groupId>com.medusa</groupId>
                 <artifactId>medusa-workflow</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-rules-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-rules</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>
