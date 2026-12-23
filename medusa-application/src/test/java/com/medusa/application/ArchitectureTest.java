@@ -73,7 +73,7 @@ class ArchitectureTest {
                 .filter(Matcher::matches)
                 .map(matcher -> matcher.group(1))
                 .collect(Collectors.toSet());
-        assertThat(features).contains("authentication", "authorization", "users");
+        assertThat(features).contains("authentication", "roles", "users");
 
         for (String feature : features) {
             String root = "com.medusa.core." + feature;

@@ -136,7 +136,8 @@ class RuleTransfer implements TransferableConfiguration {
                 planned.add(Planned.blocked(label, "The rule's condition is not in the expected form."));
                 continue;
             }
-            RuleService.Checked checked = service.check(found.get(), condition, action, text(item.get("role")));
+            RuleService.Checked checked = service.check(organizationId, found.get(), condition, action,
+                    text(item.get("role")));
             if (!checked.problems().isEmpty()) {
                 planned.add(Planned.blocked(label, String.join(" ", checked.problems())));
                 continue;
@@ -177,7 +178,7 @@ class RuleTransfer implements TransferableConfiguration {
             boolean same = rule.getName().equals(stripped) && Objects.equals(rule.getDescription(), note)
                     && rule.getPriority() == priority && rule.getAction() == action
                     && Objects.equals(rule.getRole(), checked.role()) && rule.getMessage().equals(text)
-                    && Objects.equals(ConditionJson.write(service.check(found.get(),
+                    && Objects.equals(ConditionJson.write(service.check(organizationId, found.get(),
                             ConditionJson.read(rule.getCondition()), rule.getAction(), rule.getRole()).condition()),
                             ConditionJson.write(checked.condition()));
             if (same && rule.isActive() == active) {

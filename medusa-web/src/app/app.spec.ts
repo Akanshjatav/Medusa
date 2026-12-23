@@ -551,16 +551,11 @@ describe('the application', () => {
       await vi.waitFor(() => expect(text()).toContain('writer'));
     });
 
-    it('applies a change of your own roles at once', async () => {
+    it('never offers to change your own roles', async () => {
       await openUser(sam);
-      (await button('Change roles')).click();
-      (await request('/platform/roles')).flush(ROLES);
-      (await button('Save roles')).click();
-      (await request('/platform/users/1/roles')).flush({ ...sam, roles: [] });
-      (await request('/auth/me')).flush({ ...USER, roles: [], permissions: [] });
 
-      await vi.waitFor(() => expect(url()).toBe('/'));
-      await vi.waitFor(() => expect(menu()).toEqual(['Dashboard']));
+      expect(text()).toContain('(you)');
+      expect(text()).not.toContain('Change roles');
     });
 
     it('never offers to deactivate yourself', async () => {

@@ -10,7 +10,7 @@ public final class PlatformContract {
      * Pass this to {@link ModuleDescriptor}. The compiler copies it into the module, so the
      * descriptor keeps the version the module was built against.
      */
-    public static final String VERSION = "1.4";
+    public static final String VERSION = "1.5";
 
     private PlatformContract() {
     }

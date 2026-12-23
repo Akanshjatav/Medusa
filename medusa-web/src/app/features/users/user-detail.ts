@@ -65,12 +65,6 @@ export class UserDetail {
       return;
     }
     this.user.set(changed);
-    if (this.isSelf(user)) {
-      await this.state.run(() => this.auth.reload());
-      if (!this.auth.hasPermission(Permissions.userRead)) {
-        await this.router.navigateByUrl('/');
-      }
-    }
   }
 
   protected async deactivate(user: User): Promise<void> {

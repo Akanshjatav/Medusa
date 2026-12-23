@@ -28,7 +28,23 @@ public interface UserRoleRepository extends JpaRepository<UserRole, UUID> {
 
     @Query("""
             select count(ur) from UserRole ur
-            where ur.role.code = :roleCode and ur.user.active = true
+            where ur.role.code = :roleCode and ur.role.organizationId is null and ur.user.active = true
             """)
     long countActiveUsers(String roleCode);
+
+    /** Usernames of the organization's people who hold the role. */
+    @Query("""
+            select ur.user.username from UserRole ur, UserOrganization uo
+            where uo.user = ur.user and uo.organization.id = :organizationId and ur.role.id = :roleId
+            order by ur.user.username""")
+    List<String> findHolders(UUID roleId, UUID organizationId);
+
+    /** Role ID and how many of the organization's people hold it. */
+    @Query("""
+            select ur.role.id, count(ur) from UserRole ur, UserOrganization uo
+            where uo.user = ur.user and uo.organization.id = :organizationId
+            group by ur.role.id""")
+    List<Object[]> countHolders(UUID organizationId);
+
+    boolean existsByRoleId(UUID roleId);
 }

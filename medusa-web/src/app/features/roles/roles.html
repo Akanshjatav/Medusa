@@ -1,0 +1,58 @@
+<app-page-header title="Roles">
+  @if (mayManage) {
+    <a matButton="filled" [routerLink]="[url, 'new']">
+      <app-icon name="add" />
+      New role
+    </a>
+  }
+</app-page-header>
+<section class="panel flush">
+  <div class="toolbar">
+    <app-search-box
+      label="Search name or code"
+      [value]="search()"
+      (search)="show({ search: $event })"
+    />
+    @if (roles()) {
+      <span>{{ shown().length }} {{ shown().length === 1 ? 'role' : 'roles' }}</span>
+    }
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (roles()) {
+    <table mat-table [dataSource]="shown()">
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Role</th>
+        <td mat-cell *matCellDef="let role">
+          <a class="record-link" [routerLink]="[url, role.id]">{{ role.name }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="code">
+        <th mat-header-cell *matHeaderCellDef>Code</th>
+        <td mat-cell *matCellDef="let role" class="code">{{ role.code }}</td>
+      </ng-container>
+      <ng-container matColumnDef="permissions">
+        <th mat-header-cell *matHeaderCellDef>Permissions</th>
+        <td mat-cell *matCellDef="let role">{{ role.permissionCount }}</td>
+      </ng-container>
+      <ng-container matColumnDef="holders">
+        <th mat-header-cell *matHeaderCellDef>People</th>
+        <td mat-cell *matCellDef="let role">{{ role.holderCount }}</td>
+      </ng-container>
+      <ng-container matColumnDef="kind">
+        <th mat-header-cell *matHeaderCellDef>Kind</th>
+        <td mat-cell *matCellDef="let role">
+          <span class="chip" [class.good]="!role.builtIn">{{
+            role.builtIn ? 'Built in' : 'Own'
+          }}</span>
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!shown().length) {
+      <p class="empty">No roles match this search.</p>
+    }
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

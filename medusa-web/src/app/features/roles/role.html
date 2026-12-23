@@ -1,0 +1,121 @@
+<app-page-header [title]="title()" [crumbs]="crumbs()">
+  @if (role(); as role) {
+    <span status class="chip" [class.good]="!role.builtIn">{{
+      role.builtIn ? 'Built in' : 'Own'
+    }}</span>
+  }
+  @if (role(); as role) {
+    @if (editable()) {
+      <button matButton="outlined" type="button" [disabled]="state.busy()" (click)="delete(role)">
+        Delete
+      </button>
+    }
+  }
+</app-page-header>
+<p class="error" role="alert">{{ state.error() }}</p>
+
+@if (id() && !role()) {
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+} @else {
+  <section class="panel">
+    @if (role(); as role) {
+      <p class="muted note">
+        @if (role.builtIn) {
+          A built-in role is shared by every organization and cannot be changed.
+        } @else if (!mayManage) {
+          You may view this role but not change it.
+        } @else {
+          Changed {{ role.updatedAt | date: 'medium' }}. You can give or take only permissions you
+          hold yourself.
+        }
+      </p>
+    } @else {
+      <p class="muted note">You can give a role only permissions you hold yourself.</p>
+    }
+    <form class="form-page" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <mat-form-field appearance="outline">
+        <mat-label>Name</mat-label>
+        <input matInput formControlName="name" autocomplete="off" />
+        <mat-error>Enter a name of at most 100 characters.</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Code</mat-label>
+        <input matInput formControlName="code" autocomplete="off" spellcheck="false" />
+        @if (role()) {
+          <mat-hint
+            >The code cannot be changed. Approval flows and rules name the role by it.</mat-hint
+          >
+        } @else {
+          <mat-hint
+            >Permanent, such as purchase-approver: lowercase letters, digits and hyphens.</mat-hint
+          >
+        }
+        <mat-error>Use at most 50 lowercase letters, digits and hyphens.</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Description</mat-label>
+        <textarea matInput formControlName="description" rows="2"></textarea>
+        <mat-error>Use at most 500 characters.</mat-error>
+      </mat-form-field>
+
+      <h2>Permissions</h2>
+      <div class="groups">
+        @for (group of groups(); track group.moduleId) {
+          <fieldset>
+            <legend>
+              {{ group.name }}
+              <span class="muted">{{ count(group) }} of {{ group.permissions.length }}</span>
+              @if (!group.active) {
+                <span class="chip">Switched off</span>
+              }
+            </legend>
+            @for (permission of group.permissions; track permission.key) {
+              <mat-checkbox
+                [checked]="chosen().has(permission.key)"
+                [disabled]="!editable() || !permission.held"
+                (change)="toggle(permission.key, $event.checked)"
+              >
+                {{ permission.description }}
+                <span class="key">{{ permission.key }}</span>
+              </mat-checkbox>
+            }
+          </fieldset>
+        }
+        @if (unlisted().length) {
+          <fieldset>
+            <legend>No longer offered</legend>
+            @for (key of unlisted(); track key) {
+              <span class="key">{{ key }}</span>
+            }
+          </fieldset>
+        }
+      </div>
+
+      @if (editable()) {
+        <div class="buttons">
+          <button matButton="filled" type="submit" [disabled]="state.busy()">
+            {{ role() ? 'Save' : 'Create role' }}
+          </button>
+          <a matButton [routerLink]="url">Cancel</a>
+        </div>
+      }
+    </form>
+  </section>
+
+  @if (role(); as role) {
+    <section class="panel">
+      <h2>People with this role</h2>
+      @if (role.holders.length) {
+        <ul class="holders">
+          @for (holder of role.holders; track holder) {
+            <li>{{ holder }}</li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">Nobody in your organization holds this role.</p>
+      }
+    </section>
+  }
+}

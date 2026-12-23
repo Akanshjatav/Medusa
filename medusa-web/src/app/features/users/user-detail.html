@@ -3,7 +3,7 @@
     <span status class="chip" [class.good]="user.active" [class.bad]="!user.active">{{
       user.active ? 'Active' : 'Deactivated'
     }}</span>
-    @if (mayAssignRoles) {
+    @if (mayAssignRoles && !isSelf(user)) {
       <button
         matButton="outlined"
         type="button"

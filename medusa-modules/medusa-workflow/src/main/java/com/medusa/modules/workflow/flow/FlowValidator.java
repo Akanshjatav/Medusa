@@ -98,7 +98,7 @@ public class FlowValidator {
     }
 
     private void exists(UUID organizationId, Assignee assignee, String where, List<String> problems) {
-        if (assignee.type() == AssigneeType.ROLE && !directory.roleExists(assignee.value())) {
+        if (assignee.type() == AssigneeType.ROLE && !directory.roleExists(organizationId, assignee.value())) {
             problems.add(where + "there is no role '" + assignee.value() + "'.");
         }
         if (assignee.type() == AssigneeType.USER && directory.userId(organizationId, assignee.value()).isEmpty()) {

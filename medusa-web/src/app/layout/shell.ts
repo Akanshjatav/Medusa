@@ -73,6 +73,12 @@ export class Shell implements OnInit {
           permission: Permissions.userRead,
         },
         {
+          label: 'Roles',
+          url: '/admin/roles',
+          icon: 'users' as const,
+          permission: Permissions.roleRead,
+        },
+        {
           label: 'Modules',
           url: '/admin/modules',
           icon: 'modules' as const,

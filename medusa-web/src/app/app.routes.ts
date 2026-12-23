@@ -76,6 +76,24 @@ export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes
             ),
         },
         {
+          path: 'admin/roles',
+          title: 'Roles | MEDUSA',
+          canActivate: [requirePermission(Permissions.roleRead)],
+          loadComponent: () => import('./features/roles/roles').then((m) => m.Roles),
+        },
+        {
+          path: 'admin/roles/new',
+          title: 'New role | MEDUSA',
+          canActivate: [requirePermission(Permissions.roleManage)],
+          loadComponent: () => import('./features/roles/role').then((m) => m.RolePage),
+        },
+        {
+          path: 'admin/roles/:id',
+          title: 'Role | MEDUSA',
+          canActivate: [requirePermission(Permissions.roleRead)],
+          loadComponent: () => import('./features/roles/role').then((m) => m.RolePage),
+        },
+        {
           path: 'admin/users',
           title: 'Users | MEDUSA',
           canActivate: [requirePermission(Permissions.userRead)],

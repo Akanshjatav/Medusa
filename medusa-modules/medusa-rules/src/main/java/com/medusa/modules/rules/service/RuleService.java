@@ -162,7 +162,7 @@ public class RuleService {
         if (rule.getCondition() != null) {
             ConditionCheck.check(ConditionJson.read(rule.getCondition()), facts(point), problems);
         }
-        if (rule.getRole() != null && !directory.roleExists(rule.getRole())) {
+        if (rule.getRole() != null && !directory.roleExists(rule.getOrganizationId(), rule.getRole())) {
             problems.add("There is no role '" + rule.getRole() + "'.");
         }
         if (!problems.isEmpty()) {
@@ -212,7 +212,7 @@ public class RuleService {
     private void describe(Rule rule, RulePoint point, String name, String description, int priority,
             Condition condition, RuleActionType action, String role, String message, AuthenticatedUser caller,
             Instant now) {
-        Checked checked = check(point, condition, action, role);
+        Checked checked = check(caller.organizationId(), point, condition, action, role);
         if (!checked.problems().isEmpty()) {
             throw invalid(String.join(" ", checked.problems()));
         }
@@ -225,7 +225,7 @@ public class RuleService {
     record Checked(Condition condition, String role, List<String> problems) {
     }
 
-    Checked check(RulePoint point, Condition condition, RuleActionType action, String role) {
+    Checked check(UUID organizationId, RulePoint point, Condition condition, RuleActionType action, String role) {
         List<String> problems = new ArrayList<>();
         Condition fixed = condition == null ? null : ConditionCheck.check(condition, facts(point), problems);
         if (action == null) {
@@ -238,7 +238,7 @@ public class RuleService {
             problems.add("Name the role the rule asks for.");
         } else if (action != RuleActionType.REQUIRE_ROLE && code != null) {
             problems.add("Only a rule that asks for a role names one.");
-        } else if (code != null && !directory.roleExists(code)) {
+        } else if (code != null && !directory.roleExists(organizationId, code)) {
             problems.add("There is no role '" + code + "'.");
         }
         return new Checked(fixed, code, problems);

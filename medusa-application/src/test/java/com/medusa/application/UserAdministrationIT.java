@@ -183,13 +183,15 @@ class UserAdministrationIT {
         String adminId = json(get(app, "/api/v1/auth/me", admin)).get("id").asString();
 
         assertProblem(call(app, "POST", USERS + "/" + adminId + "/deactivate", admin, null), 409, "LAST_ADMINISTRATOR");
-        assertProblem(assignRoles(adminId), 409, "LAST_ADMINISTRATOR");
+        // Nobody changes their own roles (decision 55), so nobody removes the last administrator that way.
+        assertProblem(assignRoles(adminId), 403, "OWN_ROLES");
         assertThat(get(app, USERS, admin).statusCode()).isEqualTo(200);
         assertThat(auditActions()).isEmpty();
 
         String samId = json(create("sam", "sam@example.com")).get("id").asString();
         assertThat(assignRoles(samId, administratorRoleId()).statusCode()).isEqualTo(200);
-        assertThat(assignRoles(adminId).statusCode()).isEqualTo(200);
+        assertThat(call(app, "PUT", USERS + "/" + adminId + "/roles", token(app, "sam"),
+                Map.of("roleIds", List.of())).statusCode()).isEqualTo(200);
         assertProblem(get(app, USERS, admin), 403, "ACCESS_DENIED");
 
         // Put the administrator back for the other tests.

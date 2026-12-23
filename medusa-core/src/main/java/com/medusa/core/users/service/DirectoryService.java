@@ -23,9 +23,11 @@ class DirectoryService implements Directory {
     }
 
     @Override
-    public boolean roleExists(String roleCode) {
-        return roleCode != null && jdbc.sql("select exists (select 1 from roles where code = :code)")
-                .param("code", roleCode).query(Boolean.class).single();
+    public boolean roleExists(UUID organizationId, String roleCode) {
+        return roleCode != null && jdbc.sql("""
+                select exists (select 1 from roles
+                    where code = :code and (organization_id is null or organization_id = :organization))""")
+                .param("code", roleCode).param("organization", organizationId).query(Boolean.class).single();
     }
 
     @Override

@@ -18,6 +18,7 @@ import com.medusa.core.users.repository.UserOrganizationRepository;
 import com.medusa.core.users.repository.UserRepository;
 import com.medusa.core.users.repository.UserRoleRepository;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,6 +51,7 @@ public class UserAdministrationService {
     private final UserRoleRepository userRoles;
     private final PasswordEncoder passwordEncoder;
     private final AuditService audit;
+    private final HeldPermissions held;
 
     UserAdministrationService(
             UserRepository users,
@@ -58,7 +60,8 @@ public class UserAdministrationService {
             RoleRepository roles,
             UserRoleRepository userRoles,
             PasswordEncoder passwordEncoder,
-            AuditService audit) {
+            AuditService audit,
+            HeldPermissions held) {
         this.users = users;
         this.organizations = organizations;
         this.memberships = memberships;
@@ -66,6 +69,7 @@ public class UserAdministrationService {
         this.userRoles = userRoles;
         this.passwordEncoder = passwordEncoder;
         this.audit = audit;
+        this.held = held;
     }
 
     @PreAuthorize("hasAuthority('" + PlatformPermissions.USER_READ + "')")
@@ -142,7 +146,14 @@ public class UserAdministrationService {
     public UserResponse assignRoles(CurrentUser caller, UUID userId, Set<UUID> roleIds) {
         lockAdministratorRole();
         User user = find(caller, userId);
-        List<Role> wanted = roles.findAllById(roleIds);
+        if (user.getId().equals(caller.id())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "OWN_ROLES",
+                    "You cannot change your own roles. Ask another administrator.");
+        }
+        // Locked, so that a role cannot be deleted while it is being given.
+        List<Role> wanted = roles.lockAllById(roleIds).stream()
+                .filter(role -> role.isAvailableTo(caller.organizationId()))
+                .toList();
         if (wanted.size() != roleIds.size()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_ROLE", "One or more roles do not exist.");
         }
@@ -156,6 +167,11 @@ public class UserAdministrationService {
                 .toList();
         List<Role> added = wanted.stream().filter(role -> !currentIds.contains(role.getId())).toList();
         if (!removed.isEmpty() || !added.isEmpty()) {
+            // Giving or taking a role gives or takes its permissions: only those the caller holds.
+            Set<UUID> changed = new HashSet<>(added.stream().map(Role::getId).toList());
+            removed.forEach(assignment -> changed.add(assignment.getRole().getId()));
+            held.require(caller, held.permissionKeys(changed).values().stream()
+                    .flatMap(Set::stream).collect(Collectors.toSet()));
             userRoles.deleteAll(removed);
             userRoles.saveAll(added.stream().map(role -> new UserRole(user, role)).toList());
             userRoles.flush();
