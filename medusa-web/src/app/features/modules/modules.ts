@@ -26,7 +26,7 @@ export class Modules implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly navigation = inject(NavigationService);
 
-  protected readonly columns = ['name', 'version', 'status', 'dependencies', 'action'];
+  protected readonly columns = ['name', 'version', 'status', 'dependencies', 'neededBy', 'action'];
   protected readonly modules = signal<readonly PlatformModule[] | undefined>(undefined);
   protected readonly search = signal('');
   protected readonly sort = signal<Sort>({ active: 'name', direction: 'asc' });
@@ -58,6 +58,22 @@ export class Modules implements OnInit {
       return 'Not installed';
     }
     return module.activationStatus === 'ACTIVE' ? 'On' : 'Off';
+  }
+
+  /** Names for module identifiers, in the order given. */
+  protected names(ids: readonly string[]): string {
+    const all = this.modules() ?? [];
+    return ids.map((id) => all.find((module) => module.id === id)?.name ?? id).join(', ');
+  }
+
+  /** The modules that are on and need this one; it cannot be turned off while there are any. */
+  protected activeDependents(module: PlatformModule): string {
+    const all = this.modules() ?? [];
+    return this.names(
+      module.neededBy.filter(
+        (id) => all.find((other) => other.id === id)?.activationStatus === 'ACTIVE',
+      ),
+    );
   }
 
   protected activate(module: PlatformModule): Promise<void> {

@@ -7,6 +7,7 @@ import com.medusa.contracts.module.PermissionDefinition;
 import com.medusa.contracts.module.PlatformModule;
 import com.medusa.core.modules.InvalidModuleException;
 import com.medusa.core.modules.ModuleDeclaration;
+import com.medusa.core.modules.ModuleVersion;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -51,6 +52,7 @@ public class InstalledModules {
         requireUniqueAcrossModules(
                 "configuration", ModuleDeclaration::configurations, ConfigurationDefinition::key);
         requireNoCycles();
+        requireFittingVersions();
     }
 
     /** All installed modules, ordered by ID. */
@@ -71,6 +73,24 @@ public class InstalledModules {
                 if (owner != null) {
                     throw new InvalidModuleException("Modules " + owner + " and " + module.descriptor().id()
                             + " declare the same " + what + " key: " + key.apply(definition));
+                }
+            }
+        }
+    }
+
+    /** A dependency that is installed must be a version the module works with. */
+    private void requireFittingVersions() {
+        for (ModuleDeclaration module : byId.values()) {
+            for (ModuleDependency dependency : module.dependencies()) {
+                ModuleDeclaration other = byId.get(dependency.moduleId());
+                if (other == null || dependency.minimumVersion() == null) {
+                    continue;
+                }
+                String version = other.descriptor().version();
+                if (!ModuleVersion.parse(version).fits(ModuleVersion.parse(dependency.minimumVersion()))) {
+                    throw new InvalidModuleException("Module " + module.descriptor().id() + " needs "
+                            + dependency.moduleId() + " " + ModuleVersion.describeMinimum(dependency.minimumVersion())
+                            + ", but " + dependency.moduleId() + " " + version + " is installed.");
                 }
             }
         }

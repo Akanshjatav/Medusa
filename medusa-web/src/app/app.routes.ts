@@ -51,6 +51,13 @@ export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes
           loadComponent: () => import('./features/modules/modules').then((m) => m.Modules),
         },
         {
+          path: 'admin/modules/:moduleId',
+          title: 'Module | MEDUSA',
+          canActivate: [requirePermission(Permissions.moduleRead)],
+          loadComponent: () =>
+            import('./features/modules/module-detail').then((m) => m.ModuleDetail),
+        },
+        {
           path: 'admin/modules/:moduleId/settings',
           title: 'Module settings | MEDUSA',
           canActivate: [requirePermission(Permissions.configurationRead)],

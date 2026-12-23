@@ -29,7 +29,7 @@ public class SupplierModule implements PlatformModule {
 
     @Override
     public List<ModuleDependency> dependencies() {
-        return List.of(new ModuleDependency("medusa-inventory"));
+        return List.of(new ModuleDependency("medusa-inventory", "1.0.0"));
     }
 
     @Override

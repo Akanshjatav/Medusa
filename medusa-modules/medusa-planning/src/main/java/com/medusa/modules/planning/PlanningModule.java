@@ -30,8 +30,8 @@ public class PlanningModule implements PlatformModule {
 
     @Override
     public List<ModuleDependency> dependencies() {
-        return List.of(new ModuleDependency("medusa-inventory"), new ModuleDependency("medusa-warehouse"),
-                new ModuleDependency("medusa-procurement"));
+        return List.of(new ModuleDependency("medusa-inventory", "1.0.0"), new ModuleDependency("medusa-warehouse", "1.0.0"),
+                new ModuleDependency("medusa-procurement", "1.0.0"));
     }
 
     @Override

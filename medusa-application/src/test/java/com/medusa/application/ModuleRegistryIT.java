@@ -7,7 +7,9 @@ import static com.medusa.application.TestApi.get;
 import static com.medusa.application.TestApi.json;
 import static com.medusa.application.TestApi.token;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.medusa.contracts.module.PlatformContract;
 import com.medusa.testmodules.TestModules;
 import java.net.http.HttpResponse;
 import java.util.List;
@@ -77,6 +79,18 @@ class ModuleRegistryIT {
             assertThat(change(app, admin, "test-orders", "activate").statusCode()).isEqualTo(200);
             assertThat(change(app, admin, "test-orders", "activate").statusCode()).isEqualTo(200);
 
+            JsonNode orders = json(get(app, MODULES + "/test-orders", admin));
+            assertThat(orders.get("contractVersion").asString()).isEqualTo(PlatformContract.VERSION);
+            assertThat(orders.get("needs").toString()).contains("\"moduleId\":\"test-catalog\"",
+                    "\"minimumVersion\":\"1.0.0\"", "\"version\":\"1.0.0\"", "\"fits\":true");
+            JsonNode catalog = json(get(app, MODULES + "/test-catalog", admin));
+            assertThat(catalog.get("neededBy").toString()).contains("\"moduleId\":\"test-orders\"", "\"active\":true");
+            assertThat(catalog.get("module").get("neededBy").toString()).isEqualTo("[\"test-orders\"]");
+            assertThat(catalog.get("permissions").toString()).contains("catalog.item.read", "View catalog items");
+            JsonNode incomplete = json(get(app, MODULES + "/test-incomplete", admin));
+            assertThat(incomplete.get("needs").toString()).contains("\"installed\":false", "\"fits\":false");
+            assertProblem(get(app, MODULES + "/test-absent", admin), 404, "MODULE_NOT_FOUND");
+
             HttpResponse<String> blocked = change(app, admin, "test-catalog", "deactivate");
             assertProblem(blocked, 409, "MODULE_HAS_ACTIVE_DEPENDENTS");
             assertThat(json(blocked).get("detail").asString()).contains("test-orders");
@@ -118,6 +132,13 @@ class ModuleRegistryIT {
     }
 
     @Test
+    void aDependencyInAVersionThatDoesNotFitStopsStartup() {
+        assertThatThrownBy(() -> start(TestModules.OrdersNeedingNewerCatalog.class).close())
+                .hasStackTraceContaining("Module test-orders needs test-catalog 1.1.0 or a later 1.x version,"
+                        + " but test-catalog 1.0.0 is installed.");
+    }
+
+    @Test
     void usersWithoutPermissionCannotSeeOrChangeModules() throws Exception {
         try (ConfigurableApplicationContext app = start(TestModules.Catalog.class)) {
             assertThat(call(app, "POST", "/api/v1/platform/users", token(app),
@@ -126,6 +147,7 @@ class ModuleRegistryIT {
             String sam = token(app, "sam");
 
             assertProblem(get(app, MODULES, sam), 403, "ACCESS_DENIED");
+            assertProblem(get(app, MODULES + "/test-catalog", sam), 403, "ACCESS_DENIED");
             assertProblem(change(app, sam, "test-catalog", "activate"), 403, "ACCESS_DENIED");
             assertProblem(change(app, sam, "test-catalog", "deactivate"), 403, "ACCESS_DENIED");
         }

@@ -55,6 +55,40 @@ class InstalledModulesTest {
                 module("d-module", null)).all()).hasSize(4);
     }
 
+    @Test
+    void stopsWhenAnInstalledDependencyIsTooOldOrTooNew() {
+        assertThat(install(versioned("a-module", "1.0.0", new ModuleDependency("b-module", "1.2.0")),
+                versioned("b-module", "1.4.1")).all()).hasSize(2);
+
+        assertThatThrownBy(() -> install(versioned("a-module", "1.0.0", new ModuleDependency("b-module", "1.2.0")),
+                versioned("b-module", "1.1.9")))
+                .isInstanceOf(InvalidModuleException.class)
+                .hasMessage("Module a-module needs b-module 1.2.0 or a later 1.x version, but b-module 1.1.9 is installed.");
+        assertThatThrownBy(() -> install(versioned("a-module", "1.0.0", new ModuleDependency("b-module", "1.2.0")),
+                versioned("b-module", "2.0.0")))
+                .isInstanceOf(InvalidModuleException.class).hasMessageContaining("b-module 2.0.0 is installed");
+    }
+
+    @Test
+    void leavesAMissingDependencyToActivation() {
+        assertThat(install(versioned("a-module", "1.0.0", new ModuleDependency("b-module", "1.2.0"))).all())
+                .hasSize(1);
+    }
+
+    private static PlatformModule versioned(String id, String version, ModuleDependency... dependencies) {
+        return new PlatformModule() {
+            @Override
+            public ModuleDescriptor descriptor() {
+                return new ModuleDescriptor(id, id, "A module for tests", version, PlatformContract.VERSION);
+            }
+
+            @Override
+            public List<ModuleDependency> dependencies() {
+                return List.of(dependencies);
+            }
+        };
+    }
+
     private static InstalledModules install(PlatformModule... modules) {
         return new InstalledModules(Arrays.asList(modules));
     }

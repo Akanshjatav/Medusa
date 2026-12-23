@@ -40,8 +40,8 @@ public class ProcurementModule implements PlatformModule {
 
     @Override
     public List<ModuleDependency> dependencies() {
-        return List.of(new ModuleDependency("medusa-supplier"), new ModuleDependency("medusa-inventory"),
-                new ModuleDependency("medusa-warehouse"));
+        return List.of(new ModuleDependency("medusa-supplier", "1.0.0"), new ModuleDependency("medusa-inventory", "1.0.0"),
+                new ModuleDependency("medusa-warehouse", "1.0.0"));
     }
 
     @Override

@@ -1,0 +1,141 @@
+@if (detail(); as detail) {
+  <app-page-header [title]="detail.module.name" [crumbs]="crumbs">
+    <span
+      status
+      class="chip"
+      [class.good]="status(detail) === 'On'"
+      [class.bad]="status(detail) === 'Not installed'"
+      >{{ status(detail) }}</span
+    >
+    @if (mayReadSettings && detail.module.registrationStatus === 'REGISTERED') {
+      <a matButton="outlined" [routerLink]="['/admin/modules', detail.module.id, 'settings']"
+        >Settings</a
+      >
+    }
+  </app-page-header>
+  <section class="panel">
+    <p>{{ detail.module.description }}</p>
+    <dl class="fields">
+      <div>
+        <dt>Identifier</dt>
+        <dd>
+          <code>{{ detail.module.id }}</code>
+        </dd>
+      </div>
+      <div>
+        <dt>Version</dt>
+        <dd>{{ detail.module.version }}</dd>
+      </div>
+      <div>
+        <dt>Built for platform contract</dt>
+        <dd>{{ detail.contractVersion ?? 'Unknown while it is not installed' }}</dd>
+      </div>
+      <div>
+        <dt>Turning it off</dt>
+        <dd>
+          @if (detail.module.activationStatus !== 'ACTIVE') {
+            It is off.
+          } @else if (activeDependents(detail); as names) {
+            Not possible while {{ names }} {{ names.includes(',') ? 'are' : 'is' }} on.
+          } @else {
+            Possible. Its data is kept.
+          }
+        </dd>
+      </div>
+    </dl>
+  </section>
+  <section class="panel">
+    <h2>Needs</h2>
+    @if (detail.needs.length) {
+      <table>
+        <thead>
+          <tr>
+            <th>Module</th>
+            <th>Versions it works with</th>
+            <th>Installed</th>
+            <th>State</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (need of detail.needs; track need.moduleId) {
+            <tr>
+              <td>
+                <a [routerLink]="['/admin/modules', need.moduleId]">{{ need.name }}</a>
+              </td>
+              <td>
+                {{
+                  need.minimumVersion
+                    ? need.minimumVersion + ' or a later ' + major(need.minimumVersion) + '.x'
+                    : 'Any'
+                }}
+              </td>
+              <td>{{ need.version ?? 'Never' }}</td>
+              <td>
+                <span
+                  class="chip"
+                  [class.good]="needState(need) === 'On'"
+                  [class.bad]="!need.fits"
+                  >{{ needState(need) }}</span
+                >
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="muted">Nothing. It works on its own.</p>
+    }
+  </section>
+  <section class="panel">
+    <h2>Needed by</h2>
+    @if (detail.neededBy.length) {
+      <ul>
+        @for (other of detail.neededBy; track other.moduleId) {
+          <li>
+            <a [routerLink]="['/admin/modules', other.moduleId]">{{ other.name }}</a>
+            {{ ' ' }}<span class="muted">({{ other.active ? 'on' : 'off' }})</span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted">No other module.</p>
+    }
+  </section>
+  <section class="panel">
+    <h2>Permissions</h2>
+    @if (detail.permissions.length) {
+      <table>
+        <thead>
+          <tr>
+            <th>Lets a role</th>
+            <th>Key</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (permission of detail.permissions; track permission.key) {
+            <tr>
+              <td>{{ permission.description }}</td>
+              <td>
+                <code>{{ permission.key }}</code>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="muted">
+        {{
+          detail.module.registrationStatus === 'MISSING'
+            ? 'Unknown while it is not installed.'
+            : 'It declares none.'
+        }}
+      </p>
+    }
+  </section>
+} @else {
+  <app-page-header title="Module" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+}

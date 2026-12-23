@@ -1,5 +1,6 @@
 package com.medusa.core.modules.controller;
 
+import com.medusa.core.modules.dto.ModuleDetailResponse;
 import com.medusa.core.modules.dto.ModuleResponse;
 import com.medusa.core.modules.service.ModuleLifecycleService;
 import com.medusa.core.security.CurrentUser;
@@ -24,6 +25,11 @@ class ModuleController {
     @GetMapping
     List<ModuleResponse> list() {
         return service.list();
+    }
+
+    @GetMapping("/{id}")
+    ModuleDetailResponse detail(@PathVariable String id) {
+        return service.detail(id);
     }
 
     @PostMapping("/{id}/activate")

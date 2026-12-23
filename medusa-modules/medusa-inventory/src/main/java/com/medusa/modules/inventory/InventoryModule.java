@@ -35,7 +35,7 @@ public class InventoryModule implements PlatformModule {
 
     @Override
     public List<ModuleDependency> dependencies() {
-        return List.of(new ModuleDependency("medusa-warehouse"));
+        return List.of(new ModuleDependency("medusa-warehouse", "1.0.0"));
     }
 
     @Override

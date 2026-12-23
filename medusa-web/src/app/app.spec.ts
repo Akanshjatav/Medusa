@@ -123,6 +123,7 @@ describe('the application', () => {
       registrationStatus,
       activationStatus,
       dependencies: ['test-catalog'],
+      neededBy: [] as string[],
     };
   }
 
@@ -360,6 +361,51 @@ describe('the application', () => {
     );
 
     await vi.waitFor(() => expect(text()).toContain('This module needs test-catalog.'));
+  });
+
+  it('keeps a needed module on, and shows what it needs and what needs it', async () => {
+    const catalog = {
+      ...module('ACTIVE'),
+      id: 'test-catalog',
+      name: 'Catalog',
+      dependencies: [],
+      neededBy: ['test-orders'],
+    };
+    await openModules([catalog, module('ACTIVE')]);
+    expect(text()).toContain('Needed by');
+    const turnOff = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Turn off Catalog"]',
+    )!;
+    expect(turnOff.disabled).toBe(true);
+    expect(turnOff.title).toBe('Needed by Orders');
+
+    Array.from(page().querySelectorAll<HTMLAnchorElement>('a'))
+      .find((a) => a.textContent.trim() === 'Orders')!
+      .click();
+    (await request('/platform/modules/test-orders')).flush({
+      module: { ...module('ACTIVE') },
+      contractVersion: '1.6',
+      needs: [
+        {
+          moduleId: 'test-catalog',
+          name: 'Catalog',
+          minimumVersion: '1.2.0',
+          version: '1.1.0',
+          installed: true,
+          active: true,
+          fits: false,
+        },
+      ],
+      neededBy: [],
+      permissions: [{ key: 'orders.read', description: 'See orders' }],
+    });
+    await vi.waitFor(() => expect(text()).toContain('Built for platform contract'));
+    expect(url()).toBe('/admin/modules/test-orders');
+    expect(text()).toContain('1.2.0 or a later 1.x');
+    expect(text()).toContain('Version 1.1.0 does not fit');
+    expect(text()).toContain('No other module.');
+    expect(text()).toContain('See orders');
+    expect(text()).toContain('Possible. Its data is kept.');
   });
 
   it('does not offer to turn on a module that is no longer installed', async () => {

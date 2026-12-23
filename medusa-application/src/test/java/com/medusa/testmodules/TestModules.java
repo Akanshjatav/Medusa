@@ -97,7 +97,23 @@ public final class TestModules {
         }
     }
 
-    private record Orders(String version) implements PlatformModule {
+    /** Orders needs a catalog newer than the one installed, so the application must not start. */
+    @ModuleResources({"test-catalog", "test-orders"})
+    @Configuration(proxyBeanMethods = false)
+    @Import(Catalog.class)
+    public static class OrdersNeedingNewerCatalog {
+
+        @Bean
+        PlatformModule orders() {
+            return new Orders("1.0.0", "1.1.0");
+        }
+    }
+
+    private record Orders(String version, String catalogVersion) implements PlatformModule {
+
+        Orders(String version) {
+            this(version, "1.0.0");
+        }
 
         @Override
         public ModuleDescriptor descriptor() {
@@ -106,7 +122,7 @@ public final class TestModules {
 
         @Override
         public List<ModuleDependency> dependencies() {
-            return List.of(new ModuleDependency("test-catalog"));
+            return List.of(new ModuleDependency("test-catalog", catalogVersion));
         }
     }
 

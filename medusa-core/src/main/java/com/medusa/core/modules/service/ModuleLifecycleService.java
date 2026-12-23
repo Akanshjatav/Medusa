@@ -6,6 +6,8 @@ import com.medusa.core.authorization.PlatformPermissions;
 import com.medusa.core.common.exception.ApiException;
 import com.medusa.core.modules.ActivationCheck;
 import com.medusa.core.modules.ModuleDeclaration;
+import com.medusa.core.modules.ModuleVersion;
+import com.medusa.core.modules.dto.ModuleDetailResponse;
 import com.medusa.core.modules.dto.ModuleResponse;
 import com.medusa.core.modules.entity.RegisteredModule;
 import com.medusa.core.modules.entity.RegisteredModuleDependency;
@@ -14,6 +16,7 @@ import com.medusa.core.modules.repository.RegisteredModuleRepository;
 import com.medusa.core.security.CurrentUser;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -50,11 +53,40 @@ public class ModuleLifecycleService {
     @PreAuthorize("hasAuthority('" + PlatformPermissions.MODULE_READ + "')")
     @Transactional(readOnly = true)
     public List<ModuleResponse> list() {
-        Map<String, List<String>> dependencyIds = dependencyIds();
-        return modules.findAllByOrderByModuleId().stream()
-                .map(module -> ModuleResponse.from(
-                        module, dependencyIds.getOrDefault(module.getModuleId(), List.of())))
+        List<RegisteredModuleDependency> links = dependencies.findAllWithModules();
+        return modules.findAllByOrderByModuleId().stream().map(module -> response(module, links)).toList();
+    }
+
+    @PreAuthorize("hasAuthority('" + PlatformPermissions.MODULE_READ + "')")
+    @Transactional(readOnly = true)
+    public ModuleDetailResponse detail(String moduleId) {
+        Map<String, RegisteredModule> all = modules.findAllByOrderByModuleId().stream()
+                .collect(Collectors.toMap(RegisteredModule::getModuleId, Function.identity()));
+        RegisteredModule module = find(all, moduleId);
+        List<RegisteredModuleDependency> links = dependencies.findAllWithModules();
+        Optional<ModuleDeclaration> declaration = installed.find(moduleId);
+        List<ModuleDependency> declared = declaration.map(ModuleDeclaration::dependencies).orElseGet(() ->
+                dependsOn(links, moduleId).stream().map(ModuleDependency::new).toList());
+        List<ModuleDetailResponse.Need> needs = declared.stream().map(dependency -> {
+            RegisteredModule other = all.get(dependency.moduleId());
+            boolean installedOther = other != null && other.isInstalled();
+            boolean fits = installedOther && (dependency.minimumVersion() == null
+                    || ModuleVersion.parse(other.getVersion()).fits(ModuleVersion.parse(dependency.minimumVersion())));
+            return new ModuleDetailResponse.Need(dependency.moduleId(),
+                    other == null ? dependency.moduleId() : other.getName(), dependency.minimumVersion(),
+                    other == null ? null : other.getVersion(), installedOther, other != null && other.isActive(), fits);
+        }).toList();
+        List<ModuleDetailResponse.Dependent> neededBy = neededBy(links, moduleId).stream()
+                .map(all::get)
+                .map(other -> new ModuleDetailResponse.Dependent(other.getModuleId(), other.getName(), other.isActive()))
                 .toList();
+        List<ModuleDetailResponse.Permission> permissions = declaration.map(ModuleDeclaration::permissions)
+                .orElse(List.of()).stream()
+                .map(permission -> new ModuleDetailResponse.Permission(permission.key(), permission.description()))
+                .toList();
+        return new ModuleDetailResponse(response(module, links),
+                declaration.map(found -> found.descriptor().contractVersion()).orElse(null), needs, neededBy,
+                permissions);
     }
 
     @PreAuthorize("hasAuthority('" + PlatformPermissions.MODULE_ACTIVATE + "')")
@@ -130,13 +162,27 @@ public class ModuleLifecycleService {
 
     private ModuleResponse describe(RegisteredModule module) {
         modules.flush();
-        return ModuleResponse.from(module, dependencyIds().getOrDefault(module.getModuleId(), List.of()));
+        return response(module, dependencies.findAllWithModules());
     }
 
-    private Map<String, List<String>> dependencyIds() {
-        return dependencies.findAllWithModules().stream().collect(Collectors.groupingBy(
-                dependency -> dependency.getModule().getModuleId(),
-                Collectors.mapping(RegisteredModuleDependency::getDependsOnModuleId, Collectors.toList())));
+    private static ModuleResponse response(RegisteredModule module, List<RegisteredModuleDependency> links) {
+        return ModuleResponse.from(module, dependsOn(links, module.getModuleId()), neededBy(links, module.getModuleId()));
+    }
+
+    private static List<String> dependsOn(List<RegisteredModuleDependency> links, String moduleId) {
+        return links.stream()
+                .filter(link -> link.getModule().getModuleId().equals(moduleId))
+                .map(RegisteredModuleDependency::getDependsOnModuleId)
+                .sorted()
+                .toList();
+    }
+
+    private static List<String> neededBy(List<RegisteredModuleDependency> links, String moduleId) {
+        return links.stream()
+                .filter(link -> link.getDependsOnModuleId().equals(moduleId))
+                .map(link -> link.getModule().getModuleId())
+                .sorted()
+                .toList();
     }
 
     private void record(CurrentUser caller, String action, RegisteredModule module) {
