@@ -44,7 +44,7 @@ const OPERATORS: Record<FactType, readonly Operator[]> = {
   BOOLEAN: ['EQ', 'NE'],
 };
 
-/** The backend allows three levels and twenty comparisons. */
+/** The backend allows three levels: groups in the first two, comparisons down to the third. */
 const DEEPEST = 3;
 
 interface Group {
@@ -219,7 +219,7 @@ export function describeCondition(
             >
               + Comparison
             </button>
-            @if (depth < deepest) {
+            @if (depth + 1 < deepest) {
               <button
                 matButton
                 type="button"
