@@ -1,6 +1,7 @@
 package com.medusa.modules.workflow;
 
 import com.medusa.contracts.module.ModuleDescriptor;
+import com.medusa.contracts.module.NavigationDefinition;
 import com.medusa.contracts.module.PermissionDefinition;
 import com.medusa.contracts.module.PlatformContract;
 import com.medusa.contracts.module.PlatformModule;
@@ -18,6 +19,8 @@ public class WorkflowModule implements PlatformModule {
 
     public static final String READ = "workflow.read";
     public static final String MANAGE = "workflow.manage";
+    /** Shows My tasks in the menu. Who may decide a task is set by the flow, not by this permission. */
+    public static final String TASKS = "workflow.task.decide";
 
     @Override
     public ModuleDescriptor descriptor() {
@@ -30,6 +33,14 @@ public class WorkflowModule implements PlatformModule {
     public List<PermissionDefinition> permissions() {
         return List.of(
                 new PermissionDefinition(READ, "View approval flows and their versions"),
-                new PermissionDefinition(MANAGE, "Create, change and publish approval flows"));
+                new PermissionDefinition(MANAGE, "Create, change and publish approval flows"),
+                new PermissionDefinition(TASKS, "Take part in approvals: see My tasks"));
+    }
+
+    @Override
+    public List<NavigationDefinition> navigation() {
+        return List.of(
+                new NavigationDefinition(ID, "workflow.tasks", "My tasks", TASKS),
+                new NavigationDefinition(ID, "workflow.flows", "Approval flows", READ));
     }
 }

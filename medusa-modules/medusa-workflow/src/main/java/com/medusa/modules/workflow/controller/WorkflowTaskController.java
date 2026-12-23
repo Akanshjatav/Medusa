@@ -61,6 +61,15 @@ public class WorkflowTaskController {
     }
 
     /** With its steps, tasks and history. */
+    /** The record's latest approval the caller may read; 204 when there is none. */
+    @GetMapping("/approvals")
+    public org.springframework.http.ResponseEntity<InstanceResponse> latest(
+            @AuthenticationPrincipal AuthenticatedUser user, @RequestParam String subjectType,
+            @RequestParam UUID subjectId) {
+        return tasks.latest(user, subjectType, subjectId).map(org.springframework.http.ResponseEntity::ok)
+                .orElseGet(() -> org.springframework.http.ResponseEntity.noContent().build());
+    }
+
     @GetMapping("/instances/{id}")
     public InstanceResponse get(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
         return tasks.get(user, id);

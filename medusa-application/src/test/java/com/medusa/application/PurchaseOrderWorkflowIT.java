@@ -136,6 +136,13 @@ class PurchaseOrderWorkflowIT {
         assertThat(approved.get("decidedBy").asString())
                 .isEqualTo(jdbc.sql("select id from users where username = 'manager'").query(String.class).single());
         ok(call(app, "POST", ORDERS + middle + "/order", admin, null));
+        JsonNode history = json(ok(get(app, "/api/v1/workflow/approvals?subjectType=" + SUBJECT + "&subjectId=" + middle,
+                manager)));
+        assertThat(history.get("status").asString()).isEqualTo("APPROVED");
+        assertThat(history.get("history").valueStream().map(item -> item.get("event").asString()))
+                .contains("STARTED", "TASK_APPROVED", "APPROVED");
+        assertThat(get(app, "/api/v1/workflow/approvals?subjectType=" + SUBJECT + "&subjectId=" + middle, director)
+                .statusCode()).isEqualTo(204);
 
         // 500 x 40 = 20000: the manager, then the director, who rejects it.
         String big = order(admin, "500");

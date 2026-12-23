@@ -8,6 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../core/ui/action-state';
 import { ConfirmDialog, ConfirmDialogData } from '../../core/ui/confirm-dialog';
+import { RecordPanels } from '../../core/modules/record-panels';
 import { PageHeader } from '../../core/ui/page-header';
 import { ChooseSupplierData, ChooseSupplierDialog } from './choose-supplier-dialog';
 import { DecisionDialog, DecisionDialogData } from './decision-dialog';
@@ -50,6 +51,7 @@ type Shown = { kind: 'requisition'; record: Requisition } | { kind: 'order'; rec
     MatButtonModule,
     MatTableModule,
     PageHeader,
+    RecordPanels,
     ProcurementStatus,
     RouterLink,
   ],

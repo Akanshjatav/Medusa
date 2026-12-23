@@ -34,6 +34,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -154,6 +155,19 @@ public class TaskService {
             throw notFound();
         }
         return response(caller, instance, its, roles);
+    }
+
+    /** The record's latest approval, when there is one the caller may read. */
+    @Transactional(readOnly = true)
+    public Optional<InstanceResponse> latest(AuthenticatedUser caller, String subjectType, UUID subjectId) {
+        return instances.findFirstByOrganizationIdAndSubjectTypeAndSubjectIdOrderByRoundDesc(caller.organizationId(),
+                subjectType, subjectId).flatMap(instance -> {
+                    try {
+                        return Optional.of(get(caller, instance.getId()));
+                    } catch (ResponseStatusException e) {
+                        return Optional.empty();
+                    }
+                });
     }
 
     @Transactional

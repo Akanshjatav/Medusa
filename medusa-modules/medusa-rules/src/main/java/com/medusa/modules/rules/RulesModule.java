@@ -1,6 +1,7 @@
 package com.medusa.modules.rules;
 
 import com.medusa.contracts.module.ModuleDescriptor;
+import com.medusa.contracts.module.NavigationDefinition;
 import com.medusa.contracts.module.PermissionDefinition;
 import com.medusa.contracts.module.PlatformContract;
 import com.medusa.contracts.module.PlatformModule;
@@ -31,5 +32,10 @@ public class RulesModule implements PlatformModule {
         return List.of(
                 new PermissionDefinition(READ, "View business rules and their history"),
                 new PermissionDefinition(MANAGE, "Create, change and switch business rules on and off"));
+    }
+
+    @Override
+    public List<NavigationDefinition> navigation() {
+        return List.of(new NavigationDefinition(ID, "rules.rules", "Business rules", READ));
     }
 }
