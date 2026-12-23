@@ -7,8 +7,8 @@ import java.util.UUID;
 
 /**
  * Stock set aside for another module's business operation, such as a sales order, and issued from
- * there later (decision 38). Available stock is on hand minus reserved; Inventory's own issues and
- * adjustments cannot take reserved stock.
+ * there later (decision 38). Available stock is on hand minus reserved and held stock (decision 44);
+ * Inventory's own issues and adjustments cannot take reserved or held stock.
  *
  * <p>The changing methods must be called inside the caller's database transaction and join it, like
  * {@link StockReceiving}. They lock the stock they touch, so concurrent callers wait for each other

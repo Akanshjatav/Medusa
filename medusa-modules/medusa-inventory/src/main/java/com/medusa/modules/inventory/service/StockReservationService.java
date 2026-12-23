@@ -84,7 +84,8 @@ public class StockReservationService implements StockReservations {
                 continue;
             }
             StockBalances.Totals totals = jdbc.sql("""
-                    select coalesce(sum(on_hand), 0) as on_hand, coalesce(sum(reserved), 0) as reserved
+                    select coalesce(sum(on_hand), 0) as on_hand, coalesce(sum(reserved), 0) as reserved,
+                        coalesce(sum(inspection), 0) as inspection, coalesce(sum(blocked), 0) as blocked
                     from inventory_stock_balances
                     where organization_id = :organization and product_id = :product and warehouse_id = :warehouse
                       and location_id is null""")
@@ -93,7 +94,7 @@ public class StockReservationService implements StockReservations {
                     .param("warehouse", warehouseId)
                     .query(StockBalances.Totals.class).single();
             found.add(new AvailableStock(productId, warehouseId, totals.onHand(), totals.reserved(),
-                    totals.available().max(BigDecimal.ZERO)));
+                    totals.inspection(), totals.blocked(), totals.available().max(BigDecimal.ZERO)));
         }
         return found;
     }
@@ -137,8 +138,10 @@ public class StockReservationService implements StockReservations {
         for (Wanted line : wanted.values()) {
             BigDecimal before = held.containsKey(line.holder()) ? held.get(line.holder()).quantity() : BigDecimal.ZERO;
             BigDecimal onHand = totals.get(line.stock()).onHand();
-            // What is free for this holder: everything not reserved by others.
-            BigDecimal free = onHand.subtract(reserved.get(line.stock())).add(before).max(BigDecimal.ZERO);
+            StockBalances.Totals total = totals.get(line.stock());
+            // What is free for this holder: everything not reserved by others and not held.
+            BigDecimal free = onHand.subtract(reserved.get(line.stock())).subtract(total.inspection())
+                    .subtract(total.blocked()).add(before).max(BigDecimal.ZERO);
             BigDecimal granted = line.quantity().min(free);
             if (granted.compareTo(line.quantity()) < 0 && !request.partial()) {
                 throw new StockCommandRefusedException(Reason.NOT_ENOUGH_STOCK, "Not enough available stock of "

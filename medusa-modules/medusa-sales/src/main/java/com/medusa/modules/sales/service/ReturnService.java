@@ -12,6 +12,7 @@ import com.medusa.modules.inventory.api.StockReceipt;
 import com.medusa.modules.inventory.api.StockReceiptLine;
 import com.medusa.modules.inventory.api.StockReceiving;
 import com.medusa.modules.sales.SalesModule;
+import com.medusa.modules.sales.api.ReturnPosted;
 import com.medusa.modules.sales.domain.ReturnStatus;
 import com.medusa.modules.sales.domain.SalesOrderStatus;
 import com.medusa.modules.sales.dto.CustomerReference;
@@ -45,6 +46,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -77,11 +79,13 @@ public class ReturnService {
     private final SalesReferences references;
     private final StockReceiving stock;
     private final AuditRecorder audit;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     ReturnService(CustomerReturnRepository returns, CustomerReturnLineRepository lines, SalesOrderRepository orders,
             SalesOrderLineRepository orderLines, SalesOrderService orderService, SalesNumberSequences numbers,
-            SalesReferences references, StockReceiving stock, AuditRecorder audit, Clock clock) {
+            SalesReferences references, StockReceiving stock, AuditRecorder audit, ApplicationEventPublisher events,
+            Clock clock) {
         this.returns = returns;
         this.lines = lines;
         this.orders = orders;
@@ -91,6 +95,7 @@ public class ReturnService {
         this.references = references;
         this.stock = stock;
         this.audit = audit;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -211,6 +216,11 @@ public class ReturnService {
         orders.saveAndFlush(order);
         customerReturn.post(caller.id(), now, posted.postingDate(), posted.documentId());
         customerReturn = returns.saveAndFlush(customerReturn);
+        // Quality, when active, holds the goods for inspection in this transaction (decision 45).
+        events.publishEvent(new ReturnPosted(caller, customerReturn.getId(), customerReturn.getNumber(),
+                order.getNumber(), customerReturn.getWarehouseId(), posted.documentId(),
+                received.stream().map(line -> new ReturnPosted.Line(line.getId(), line.getProductId(),
+                        baseUnit(known, line), line.getQuantity())).toList()));
         audit.record(caller, "sales.return.posted", target(customerReturn),
                 customerReturn.getNumber() + " for " + order.getNumber());
         return response(caller, customerReturn);

@@ -48,6 +48,14 @@
         <th mat-header-cell *matHeaderCellDef>Reserved</th>
         <td mat-cell *matCellDef="let level">{{ level.reserved | number: '1.0-4' }}</td>
       </ng-container>
+      <ng-container matColumnDef="inspection">
+        <th mat-header-cell *matHeaderCellDef>Inspection</th>
+        <td mat-cell *matCellDef="let level">{{ level.inspection | number: '1.0-4' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="blocked">
+        <th mat-header-cell *matHeaderCellDef>Blocked</th>
+        <td mat-cell *matCellDef="let level">{{ level.blocked | number: '1.0-4' }}</td>
+      </ng-container>
       <ng-container matColumnDef="available">
         <th mat-header-cell *matHeaderCellDef>Available</th>
         <td mat-cell *matCellDef="let level">{{ level.available | number: '1.0-4' }}</td>

@@ -29,7 +29,11 @@ export interface StockLevel {
   readonly onHand: number;
   /** Set aside for orders; it cannot be issued by hand. */
   readonly reserved: number;
-  /** On hand minus reserved. */
+  /** Held while it waits for inspection; it cannot be used. */
+  readonly inspection: number;
+  /** Held as blocked, such as under a recall; it cannot be used. */
+  readonly blocked: number;
+  /** On hand minus reserved, inspection and blocked. */
   readonly available: number;
   /** The product's base unit. */
   readonly unit: UnitReference;
@@ -56,6 +60,8 @@ export interface StockCheckReport {
   readonly totalDiscrepancies: number;
   /** Totals whose reserved quantity is not the sum of their reservations; should be 0. */
   readonly reservationDiscrepancies: number;
+  /** Totals whose inspection or blocked quantity is not the sum of their holds; should be 0. */
+  readonly holdDiscrepancies: number;
   /** The largest differences; not always all of them. */
   readonly discrepancies: readonly StockDiscrepancy[];
 }

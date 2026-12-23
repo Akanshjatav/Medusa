@@ -82,7 +82,7 @@ class StockReceivingIT {
     @BeforeEach
     void catalog() throws Exception {
         jdbc.sql("""
-                truncate inventory_stock_commands, inventory_stock_movements, inventory_stock_balances, inventory_stock_reservations,
+                truncate inventory_stock_commands, inventory_stock_movements, inventory_stock_balances, inventory_stock_reservations, inventory_stock_hold_changes, inventory_stock_holds,
                     inventory_stock_document_lines, inventory_stock_documents, inventory_product_units,
                     inventory_products, inventory_categories, inventory_units, warehouse_warehouses""").update();
         warehouse = created("/api/v1/warehouse/warehouses", Map.of("code", "MAIN", "name", "Main"));

@@ -26,7 +26,9 @@ const LEVEL = {
   warehouse: MAIN,
   onHand: 1024.5,
   reserved: 24,
-  available: 1000.5,
+  inspection: 5,
+  blocked: 2,
+  available: 993.5,
   unit: PCS,
   updatedAt: '2026-12-21T08:00:00Z',
 };
@@ -74,12 +76,14 @@ const ALL_WELL = {
   checkedStocks: 148,
   totalDiscrepancies: 0,
   reservationDiscrepancies: 0,
+  holdDiscrepancies: 0,
   discrepancies: [],
 };
 const WRONG = {
   ...ALL_WELL,
   totalDiscrepancies: 2,
   reservationDiscrepancies: 0,
+  holdDiscrepancies: 0,
   discrepancies: [
     {
       product: HAMMER_ITEM,
@@ -236,6 +240,9 @@ describe('the stock pages', () => {
     (await request(LEVELS)).flush(page([LEVEL]));
     await shows('1,024.5 PCS');
     await stable();
+    const cells = Array.from(document.querySelectorAll('td'), (cell) => cell.textContent.trim());
+    expect(cells).toEqual(expect.arrayContaining(['24', '5', '2', '993.5']));
+    expect(document.body.textContent).toContain('Inspection');
 
     await chooseHammer(PRODUCT_SEARCH);
     (await request(`${LEVELS}&productId=p1`)).flush(page([LEVEL]));

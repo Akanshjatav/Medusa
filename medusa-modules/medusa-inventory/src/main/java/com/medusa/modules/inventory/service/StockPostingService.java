@@ -175,13 +175,13 @@ public class StockPostingService {
                         + " in the warehouse to remove " + change.negate().stripTrailingZeros().toPlainString()
                         + ".");
             }
-            // Reserved stock can leave only through StockReservationService, which lowers the
-            // reservation first (decision 38).
-            if (change.signum() < 0 && result.compareTo(current.reserved()) < 0) {
+            // Reserved and held stock can leave only through StockReservationService and
+            // StockHoldService, which lower the reservation or hold first (decisions 38 and 44).
+            if (change.signum() < 0 && result.compareTo(current.taken()) < 0) {
                 throw unusable("Not enough available stock of " + productsById.get(key.productId()).getCode()
                         + " to remove " + change.negate().stripTrailingZeros().toPlainString() + ": "
-                        + current.reserved().stripTrailingZeros().toPlainString() + " of "
-                        + current.onHand().stripTrailingZeros().toPlainString() + " are reserved.");
+                        + current.taken().stripTrailingZeros().toPlainString() + " of "
+                        + current.onHand().stripTrailingZeros().toPlainString() + " are reserved or held.");
             }
             if (result.compareTo(Quantities.LIMIT) >= 0) {
                 throw unusable("The stock of " + productsById.get(key.productId()).getCode() + " would be too large.");

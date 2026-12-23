@@ -48,6 +48,10 @@ public class CustomerReturnLine {
         this.quantity = quantity;
     }
 
+    public UUID getId() {
+        return id;
+    }
+
     public int getLineNumber() {
         return lineNumber;
     }

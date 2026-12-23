@@ -69,7 +69,7 @@ class CustomFieldsIT {
     @BeforeEach
     void clean() throws Exception {
         jdbc.sql("""
-                truncate custom_fields, inventory_stock_commands, inventory_stock_movements, inventory_stock_balances, inventory_stock_reservations,
+                truncate custom_fields, inventory_stock_commands, inventory_stock_movements, inventory_stock_balances, inventory_stock_reservations, inventory_stock_hold_changes, inventory_stock_holds,
                     inventory_stock_document_lines, inventory_stock_documents, inventory_product_units,
                     inventory_products, inventory_categories, inventory_units, audit_events cascade""").update();
         pcs = id(ok(call(app, "POST", "/api/v1/inventory/units", admin,

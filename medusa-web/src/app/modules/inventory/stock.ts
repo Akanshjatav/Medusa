@@ -60,6 +60,8 @@ export class Stock {
     'warehouse',
     'onHand',
     'reserved',
+    'inspection',
+    'blocked',
     'available',
     'updatedAt',
   ];

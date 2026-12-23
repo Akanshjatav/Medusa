@@ -120,7 +120,7 @@ class ProcurementFailureIT {
                 truncate procurement_goods_receipt_lines, procurement_goods_receipts, procurement_purchase_order_lines, procurement_purchase_orders, procurement_requisition_lines,
                     procurement_requisitions, procurement_number_sequences, supplier_products, supplier_suppliers,
                     supplier_categories, inventory_stock_commands, inventory_stock_movements,
-                    inventory_stock_balances, inventory_stock_reservations, inventory_stock_document_lines, inventory_stock_documents,
+                    inventory_stock_balances, inventory_stock_reservations, inventory_stock_hold_changes, inventory_stock_holds, inventory_stock_document_lines, inventory_stock_documents,
                     inventory_product_units, inventory_products, inventory_categories, inventory_units,
                     warehouse_warehouses, audit_events""").update();
         pcs = id(created("/api/v1/inventory/units", Map.of("code", "PCS", "name", "Piece", "decimalPlaces", 0)));

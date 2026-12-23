@@ -32,6 +32,10 @@
             <groupId>com.medusa</groupId>
             <artifactId>medusa-warehouse-api</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.medusa</groupId>
+            <artifactId>medusa-procurement-api</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

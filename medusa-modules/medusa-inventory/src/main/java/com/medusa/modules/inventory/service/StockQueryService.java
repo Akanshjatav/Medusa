@@ -67,8 +67,8 @@ public class StockQueryService {
                 found.map(StockBalance::getWarehouseId).toSet());
         return PageResponse.from(found, balance -> new StockLevel(
                 names.product(balance.getProductId()), names.warehouse(balance.getWarehouseId()),
-                balance.getLocationId(), balance.getOnHand(), balance.getReserved(),
-                balance.getOnHand().subtract(balance.getReserved()).max(BigDecimal.ZERO), names.baseUnit(balance.getProductId()),
+                balance.getLocationId(), balance.getOnHand(), balance.getReserved(), balance.getInspection(),
+                balance.getBlocked(), balance.available(), names.baseUnit(balance.getProductId()),
                 balance.getUpdatedAt()));
     }
 

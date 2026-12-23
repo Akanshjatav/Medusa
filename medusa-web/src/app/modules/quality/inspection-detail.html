@@ -1,0 +1,258 @@
+@if (inspection(); as inspection) {
+  <app-page-header [title]="inspection.number" [crumbs]="crumbs">
+    <app-quality-status status [of]="inspection.status" />
+  </app-page-header>
+  <p class="error" role="alert">{{ problem() || state.error() }}</p>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Source</dt>
+        <dd>
+          {{ source(inspection.source) }}
+          <a [routerLink]="[sourceUrl(inspection), inspection.sourceId]">{{
+            inspection.sourceReference ?? 'Open'
+          }}</a>
+        </dd>
+      </div>
+      <div>
+        <dt>Warehouse</dt>
+        <dd>{{ inspection.warehouse.code }} · {{ inspection.warehouse.name }}</dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd>{{ inspection.createdAt | date: 'medium' }}</dd>
+      </div>
+      @if (inspection.finishedAt) {
+        <div>
+          <dt>Finished</dt>
+          <dd>{{ inspection.finishedAt | date: 'medium' }}</dd>
+        </div>
+      }
+      @if (inspection.sourceNote) {
+        <div class="wide">
+          <dt>Note of the source</dt>
+          <dd>{{ inspection.sourceNote }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+  <section class="panel flush">
+    <div class="toolbar">
+      <h2 class="section-title">Products ({{ inspection.lines.length }})</h2>
+    </div>
+    <table mat-table [dataSource]="inspection.lines">
+      <ng-container matColumnDef="line">
+        <th mat-header-cell *matHeaderCellDef>#</th>
+        <td mat-cell *matCellDef="let line">{{ line.lineNumber }}</td>
+      </ng-container>
+      <ng-container matColumnDef="product">
+        <th mat-header-cell *matHeaderCellDef>Product</th>
+        <td mat-cell *matCellDef="let line">
+          @if (line.product.code) {
+            <a class="record-link" [routerLink]="[productUrl, line.product.id]"
+              >{{ line.product.code }} · {{ line.product.name }}</a
+            >
+          } @else {
+            <span class="muted">A product that is no longer available</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="quantity">
+        <th mat-header-cell *matHeaderCellDef class="amount">Quantity</th>
+        <td mat-cell *matCellDef="let line" class="amount">
+          {{ line.quantity | number: '1.0-4' }} {{ line.unit.code }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="waiting">
+        <th mat-header-cell *matHeaderCellDef class="amount">Waiting</th>
+        <td mat-cell *matCellDef="let line" class="amount">{{ line.waiting | number: '1.0-4' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="blocked">
+        <th mat-header-cell *matHeaderCellDef class="amount">Blocked</th>
+        <td mat-cell *matCellDef="let line" class="amount">{{ line.blocked | number: '1.0-4' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="released">
+        <th mat-header-cell *matHeaderCellDef class="amount">Released</th>
+        <td mat-cell *matCellDef="let line" class="amount">
+          {{ line.released | number: '1.0-4' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="scrapped">
+        <th mat-header-cell *matHeaderCellDef class="amount">Scrapped</th>
+        <td mat-cell *matCellDef="let line" class="amount">
+          {{ line.scrapped | number: '1.0-4' }}
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="lineColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: lineColumns"></tr>
+    </table>
+  </section>
+  @if (mayDecide && rows().length) {
+    <section class="panel flush">
+      <div class="toolbar">
+        <h2 class="section-title">Decide</h2>
+      </div>
+      <table mat-table [dataSource]="rows()">
+        <ng-container matColumnDef="line">
+          <th mat-header-cell *matHeaderCellDef>#</th>
+          <td mat-cell *matCellDef="let row">{{ row.line.lineNumber }}</td>
+        </ng-container>
+        <ng-container matColumnDef="product">
+          <th mat-header-cell *matHeaderCellDef>Product</th>
+          <td mat-cell *matCellDef="let row">{{ row.line.product.code }}</td>
+        </ng-container>
+        <ng-container matColumnDef="stage">
+          <th mat-header-cell *matHeaderCellDef>Goods</th>
+          <td mat-cell *matCellDef="let row">
+            {{ row.stage === 'WAITING' ? 'Waiting' : 'Blocked' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="available">
+          <th mat-header-cell *matHeaderCellDef class="amount">Quantity</th>
+          <td mat-cell *matCellDef="let row" class="amount">
+            {{ row.quantity | number: '1.0-4' }} {{ row.line.unit.code }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="RELEASE">
+          <th mat-header-cell *matHeaderCellDef>Release</th>
+          <td mat-cell *matCellDef="let row">
+            @if (row.actions.includes('RELEASE')) {
+              <input
+                class="entry"
+                type="number"
+                min="0"
+                step="any"
+                [attr.aria-label]="
+                  'Release ' +
+                  (row.stage === 'WAITING' ? 'waiting' : 'blocked') +
+                  ' of line ' +
+                  row.line.lineNumber
+                "
+                [value]="value(row, 'RELEASE')"
+                (input)="type(row, 'RELEASE', $any($event.target).value)"
+              />
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="BLOCK">
+          <th mat-header-cell *matHeaderCellDef>Block</th>
+          <td mat-cell *matCellDef="let row">
+            @if (row.actions.includes('BLOCK')) {
+              <input
+                class="entry"
+                type="number"
+                min="0"
+                step="any"
+                [attr.aria-label]="
+                  'Block ' +
+                  (row.stage === 'WAITING' ? 'waiting' : 'blocked') +
+                  ' of line ' +
+                  row.line.lineNumber
+                "
+                [value]="value(row, 'BLOCK')"
+                (input)="type(row, 'BLOCK', $any($event.target).value)"
+              />
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="SCRAP">
+          <th mat-header-cell *matHeaderCellDef>Scrap</th>
+          <td mat-cell *matCellDef="let row">
+            @if (row.actions.includes('SCRAP')) {
+              <input
+                class="entry"
+                type="number"
+                min="0"
+                step="any"
+                [attr.aria-label]="
+                  'Scrap ' +
+                  (row.stage === 'WAITING' ? 'waiting' : 'blocked') +
+                  ' of line ' +
+                  row.line.lineNumber
+                "
+                [value]="value(row, 'SCRAP')"
+                (input)="type(row, 'SCRAP', $any($event.target).value)"
+              />
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="decideColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: decideColumns"></tr>
+      </table>
+      <div class="save">
+        <mat-form-field appearance="outline" class="note" subscriptSizing="dynamic">
+          <mat-label>Reason (needed to block or scrap)</mat-label>
+          <textarea
+            matInput
+            rows="2"
+            [value]="note()"
+            (input)="typeNote($any($event.target).value)"
+          ></textarea>
+        </mat-form-field>
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="state.busy()"
+          (click)="save(inspection)"
+        >
+          Save decisions
+        </button>
+        <span role="status">{{ saved() }}</span>
+      </div>
+    </section>
+  }
+  <section class="panel flush">
+    <div class="toolbar">
+      <h2 class="section-title">Decisions ({{ inspection.decisions.length }})</h2>
+    </div>
+    @if (inspection.decisions.length) {
+      <table mat-table [dataSource]="inspection.decisions">
+        <ng-container matColumnDef="decidedAt">
+          <th mat-header-cell *matHeaderCellDef>When</th>
+          <td mat-cell *matCellDef="let decision">
+            {{ decision.decidedAt | date: 'medium' }} by {{ who(decision.decidedBy) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="product">
+          <th mat-header-cell *matHeaderCellDef>Product</th>
+          <td mat-cell *matCellDef="let decision">{{ productOf(inspection, decision.lineId) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="what">
+          <th mat-header-cell *matHeaderCellDef>Decision</th>
+          <td mat-cell *matCellDef="let decision">
+            {{ words(decision) }}
+            {{ decision.from === 'BLOCKED' ? 'from blocked' : '' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="quantity">
+          <th mat-header-cell *matHeaderCellDef class="amount">Quantity</th>
+          <td mat-cell *matCellDef="let decision" class="amount">
+            {{ decision.quantity | number: '1.0-4' }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="note">
+          <th mat-header-cell *matHeaderCellDef>Reason</th>
+          <td mat-cell *matCellDef="let decision">{{ decision.note }}</td>
+        </ng-container>
+        <ng-container matColumnDef="document">
+          <th mat-header-cell *matHeaderCellDef>Stock document</th>
+          <td mat-cell *matCellDef="let decision">
+            @if (decision.stockDocumentId) {
+              <a [routerLink]="[stockDocumentUrl, decision.stockDocumentId]">Open in Inventory</a>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="historyColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: historyColumns"></tr>
+      </table>
+    } @else {
+      <p class="empty">No decisions yet.</p>
+    }
+  </section>
+} @else {
+  <app-page-header title="Inspection" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

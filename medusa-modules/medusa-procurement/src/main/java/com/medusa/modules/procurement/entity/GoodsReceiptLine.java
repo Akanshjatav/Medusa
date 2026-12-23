@@ -56,6 +56,10 @@ public class GoodsReceiptLine {
         return lineNumber;
     }
 
+    public UUID getId() {
+        return id;
+    }
+
     public UUID getPurchaseOrderLineId() {
         return purchaseOrderLineId;
     }

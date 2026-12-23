@@ -79,7 +79,7 @@ class DispatchIT {
         jdbc.sql("""
                 truncate sales_return_lines, sales_returns, sales_dispatch_lines, sales_dispatches, sales_order_lines, sales_orders, sales_number_sequences, sales_customer_contacts,
                     sales_customer_addresses, sales_customers, inventory_stock_commands, inventory_stock_movements,
-                    inventory_stock_balances, inventory_stock_reservations, inventory_stock_document_lines,
+                    inventory_stock_balances, inventory_stock_reservations, inventory_stock_hold_changes, inventory_stock_holds, inventory_stock_document_lines,
                     inventory_stock_documents, inventory_product_units, inventory_products, inventory_categories,
                     inventory_units, warehouse_warehouses""").update();
         warehouse = id(created("/api/v1/warehouse/warehouses", Map.of("code", "MAIN", "name", "Main")));

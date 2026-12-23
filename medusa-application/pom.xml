@@ -51,6 +51,16 @@
             <artifactId>medusa-sales</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <dependency>
+            <groupId>com.medusa</groupId>
+            <artifactId>medusa-quality</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.medusa</groupId>
+            <artifactId>medusa-planning</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <!-- Comes with medusa-warehouse anyway. Named here so the integration tests can call the
              lookup that other modules use; it must stay runtime, not test, or the jar loses it. -->
         <dependency>

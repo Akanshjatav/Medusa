@@ -41,9 +41,10 @@ class StockBalances {
         return lockTotals(stock).onHand();
     }
 
-    /** @return on-hand and reserved stock, locked until the transaction ends */
+    /** @return on-hand, reserved and held stock, locked until the transaction ends */
     Totals lockTotals(StockIdentity stock) {
-        return jdbc.sql("select on_hand, reserved from inventory_stock_balances where " + StockIdentity.MATCHES
+        return jdbc.sql("select on_hand, reserved, inspection, blocked from inventory_stock_balances where "
+                        + StockIdentity.MATCHES
                         + " for update")
                 .params(stock.params())
                 .query(Totals.class).single();
@@ -72,10 +73,43 @@ class StockBalances {
                 .query(Long.class).single();
     }
 
-    record Totals(BigDecimal onHand, BigDecimal reserved) {
+    /** Only for a row this transaction has locked. */
+    void setHeld(StockIdentity stock, BigDecimal inspection, BigDecimal blocked, Instant now) {
+        jdbc.sql("update inventory_stock_balances set inspection = :inspection, blocked = :blocked, updated_at = :now"
+                        + " where " + StockIdentity.MATCHES)
+                .params(stock.params())
+                .param("inspection", inspection)
+                .param("blocked", blocked)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    /** How many stock totals of the organization differ from the sum of their holds (decision 44). */
+    long holdMismatches(UUID organization) {
+        return jdbc.sql("""
+                select count(*) from inventory_stock_balances b
+                cross join lateral (
+                    select coalesce(sum(h.quantity) filter (where h.state = 'INSPECTION'), 0) as inspection,
+                           coalesce(sum(h.quantity) filter (where h.state = 'BLOCKED'), 0) as blocked
+                    from inventory_stock_holds h
+                    where h.organization_id = b.organization_id and h.product_id = b.product_id
+                      and h.warehouse_id = b.warehouse_id
+                      and h.location_id is not distinct from b.location_id) held
+                where b.organization_id = :organization
+                  and (b.inspection <> held.inspection or b.blocked <> held.blocked)""")
+                .param("organization", organization)
+                .query(Long.class).single();
+    }
+
+    record Totals(BigDecimal onHand, BigDecimal reserved, BigDecimal inspection, BigDecimal blocked) {
+
+        /** Reserved and held: parts of on-hand that only their holders can take. */
+        BigDecimal taken() {
+            return reserved.add(inspection).add(blocked);
+        }
 
         BigDecimal available() {
-            return onHand.subtract(reserved);
+            return onHand.subtract(taken());
         }
     }
 

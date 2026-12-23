@@ -76,7 +76,7 @@ class StockCommandsIT {
                     .statusCode()).isEqualTo(200);
         }
         jdbc.sql("""
-                truncate inventory_stock_commands, inventory_stock_movements, inventory_stock_balances, inventory_stock_reservations,
+                truncate inventory_stock_commands, inventory_stock_movements, inventory_stock_balances, inventory_stock_reservations, inventory_stock_hold_changes, inventory_stock_holds,
                     inventory_stock_document_lines, inventory_stock_documents, inventory_product_units,
                     inventory_products, inventory_categories, inventory_units, warehouse_warehouses,
                     audit_events""").update();

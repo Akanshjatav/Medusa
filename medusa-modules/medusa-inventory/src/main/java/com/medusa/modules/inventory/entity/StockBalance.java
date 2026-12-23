@@ -38,6 +38,12 @@ public class StockBalance {
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal reserved;
 
+    @Column(nullable = false, precision = 19, scale = 4)
+    private BigDecimal inspection;
+
+    @Column(nullable = false, precision = 19, scale = 4)
+    private BigDecimal blocked;
+
     @Column(nullable = false)
     private Instant updatedAt;
 
@@ -66,6 +72,19 @@ public class StockBalance {
 
     public BigDecimal getReserved() {
         return reserved;
+    }
+
+    public BigDecimal getInspection() {
+        return inspection;
+    }
+
+    public BigDecimal getBlocked() {
+        return blocked;
+    }
+
+    /** On hand minus reserved and held stock, never below zero. */
+    public BigDecimal available() {
+        return onHand.subtract(reserved).subtract(inspection).subtract(blocked).max(BigDecimal.ZERO);
     }
 
     public Instant getUpdatedAt() {

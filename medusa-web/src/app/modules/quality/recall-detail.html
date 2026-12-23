@@ -1,0 +1,149 @@
+@if (recall(); as recall) {
+  <app-page-header [title]="recall.number + ' · ' + (recall.product.code ?? '')" [crumbs]="crumbs">
+    <app-quality-status status [of]="recall.status" />
+    @if (mayManage && recall.status === 'OPEN') {
+      <button
+        matButton="filled"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="close(recall, 'RELEASE')"
+      >
+        Release stock
+      </button>
+      <button
+        matButton="outlined"
+        type="button"
+        [disabled]="state.busy()"
+        (click)="close(recall, 'SCRAP')"
+      >
+        Scrap stock
+      </button>
+    }
+  </app-page-header>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Product</dt>
+        <dd>
+          @if (recall.product.code) {
+            <a [routerLink]="[productUrl, recall.product.id]"
+              >{{ recall.product.code }} · {{ recall.product.name }}</a
+            >
+          } @else {
+            <span class="muted">A product that is no longer available</span>
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Dispatched</dt>
+        <dd>
+          {{ recall.dispatchedFrom | date: 'mediumDate' }} to
+          {{ recall.dispatchedTo | date: 'mediumDate' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Opened</dt>
+        <dd>{{ recall.createdAt | date: 'medium' }} by {{ who(recall.createdBy) }}</dd>
+      </div>
+      @if (recall.closedAt) {
+        <div>
+          <dt>Closed</dt>
+          <dd>
+            {{ recall.closedAt | date: 'medium' }} by {{ who(recall.closedBy) }}:
+            {{ recall.resolution === 'SCRAP' ? 'stock scrapped' : 'stock released' }}
+            @if (recall.closingNote) {
+              , “{{ recall.closingNote }}”
+            }
+          </dd>
+        </div>
+      }
+      <div class="wide">
+        <dt>Reason</dt>
+        <dd>{{ recall.reason }}</dd>
+      </div>
+    </dl>
+  </section>
+  <section class="panel flush">
+    <div class="toolbar">
+      <h2 class="section-title">Stock ({{ recall.unit?.code }})</h2>
+    </div>
+    <table mat-table [dataSource]="recall.stock">
+      <ng-container matColumnDef="warehouse">
+        <th mat-header-cell *matHeaderCellDef>Warehouse</th>
+        <td mat-cell *matCellDef="let row">{{ row.warehouse.code }} · {{ row.warehouse.name }}</td>
+      </ng-container>
+      <ng-container matColumnDef="blocked">
+        <th mat-header-cell *matHeaderCellDef class="amount">Blocked</th>
+        <td mat-cell *matCellDef="let row" class="amount">{{ row.blocked | number: '1.0-4' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="released">
+        <th mat-header-cell *matHeaderCellDef class="amount">Released</th>
+        <td mat-cell *matCellDef="let row" class="amount">{{ row.released | number: '1.0-4' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="scrapped">
+        <th mat-header-cell *matHeaderCellDef class="amount">Scrapped</th>
+        <td mat-cell *matCellDef="let row" class="amount">{{ row.scrapped | number: '1.0-4' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="document">
+        <th mat-header-cell *matHeaderCellDef>Stock document</th>
+        <td mat-cell *matCellDef="let row">
+          @if (row.stockDocumentId) {
+            <a [routerLink]="[stockDocumentUrl, row.stockDocumentId]">Open in Inventory</a>
+          }
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="stockColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: stockColumns"></tr>
+    </table>
+  </section>
+  <section class="panel flush">
+    <div class="toolbar">
+      <h2 class="section-title">Customers who received it ({{ recall.dispatches.length }})</h2>
+    </div>
+    @if (!recall.salesActive) {
+      <p class="empty">Sales is not active, so dispatches to customers are not known.</p>
+    } @else if (!recall.dispatches.length) {
+      <p class="empty">Nothing of this product was dispatched in these dates.</p>
+    } @else {
+      <table mat-table [dataSource]="recall.dispatches">
+        <ng-container matColumnDef="customer">
+          <th mat-header-cell *matHeaderCellDef>Customer</th>
+          <td mat-cell *matCellDef="let row">
+            <a [routerLink]="[customerUrl, row.customerId]"
+              >{{ row.customerCode }} · {{ row.customerName }}</a
+            >
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="order">
+          <th mat-header-cell *matHeaderCellDef>Sales order</th>
+          <td mat-cell *matCellDef="let row">
+            <a [routerLink]="[orderUrl, row.salesOrderId]">{{ row.salesOrderNumber }}</a>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="dispatch">
+          <th mat-header-cell *matHeaderCellDef>Dispatch</th>
+          <td mat-cell *matCellDef="let row">{{ row.dispatchNumber }}</td>
+        </ng-container>
+        <ng-container matColumnDef="date">
+          <th mat-header-cell *matHeaderCellDef>Dispatched</th>
+          <td mat-cell *matCellDef="let row">{{ row.postingDate | date: 'mediumDate' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="quantity">
+          <th mat-header-cell *matHeaderCellDef class="amount">Quantity</th>
+          <td mat-cell *matCellDef="let row" class="amount">
+            {{ row.quantity | number: '1.0-4' }} {{ recall.unit?.code }}
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="dispatchColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: dispatchColumns"></tr>
+      </table>
+    }
+  </section>
+} @else {
+  <app-page-header title="Recall" [crumbs]="crumbs" />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

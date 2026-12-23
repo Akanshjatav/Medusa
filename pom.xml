@@ -28,8 +28,12 @@
         <module>medusa-modules/medusa-inventory</module>
         <module>medusa-modules/medusa-supplier-api</module>
         <module>medusa-modules/medusa-supplier</module>
+        <module>medusa-modules/medusa-procurement-api</module>
         <module>medusa-modules/medusa-procurement</module>
+        <module>medusa-modules/medusa-sales-api</module>
         <module>medusa-modules/medusa-sales</module>
+        <module>medusa-modules/medusa-quality</module>
+        <module>medusa-modules/medusa-planning</module>
         <module>medusa-application</module>
     </modules>
 
@@ -90,12 +94,32 @@
             </dependency>
             <dependency>
                 <groupId>com.medusa</groupId>
+                <artifactId>medusa-procurement-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
                 <artifactId>medusa-procurement</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.medusa</groupId>
+                <artifactId>medusa-sales-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
                 <artifactId>medusa-sales</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-quality</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.medusa</groupId>
+                <artifactId>medusa-planning</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

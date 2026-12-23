@@ -1,0 +1,94 @@
+<app-page-header title="Inspections" />
+<section class="panel flush">
+  <div class="toolbar">
+    <app-search-box
+      label="Search number or source"
+      [value]="search()"
+      (search)="show({ search: $event })"
+    />
+    <mat-form-field appearance="outline" class="filter" subscriptSizing="dynamic">
+      <mat-label>Status</mat-label>
+      <mat-select [value]="status() ?? ''" (selectionChange)="show({ status: $event.value })">
+        <mat-option value="">All statuses</mat-option>
+        @for (option of statuses; track option) {
+          <mat-option [value]="option">{{ label(option) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    @if (inspections(); as inspections) {
+      <span
+        >{{ inspections.totalItems }}
+        {{ inspections.totalItems === 1 ? 'inspection' : 'inspections' }}</span
+      >
+    }
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (inspections(); as inspections) {
+    <table
+      mat-table
+      matSort
+      matSortDisableClear
+      [dataSource]="inspections.items"
+      [matSortActive]="sortColumn()"
+      [matSortDirection]="sortDirection()"
+      (matSortChange)="show({ sort: $event.active, direction: $event.direction || 'asc' })"
+    >
+      <ng-container matColumnDef="number">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Number</th>
+        <td mat-cell *matCellDef="let inspection">
+          <a class="record-link" [routerLink]="[url, inspection.id]">{{ inspection.number }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+        <td mat-cell *matCellDef="let inspection">
+          <app-quality-status [of]="inspection.status" />
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="source">
+        <th mat-header-cell *matHeaderCellDef>Source</th>
+        <td mat-cell *matCellDef="let inspection">
+          {{ source(inspection.source) }} {{ inspection.sourceReference }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="warehouse">
+        <th mat-header-cell *matHeaderCellDef>Warehouse</th>
+        <td mat-cell *matCellDef="let inspection">{{ inspection.warehouse.code }}</td>
+      </ng-container>
+      <ng-container matColumnDef="waiting">
+        <th mat-header-cell *matHeaderCellDef class="amount">Waiting</th>
+        <td mat-cell *matCellDef="let inspection" class="amount">
+          {{ inspection.waiting | number: '1.0-4' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="blocked">
+        <th mat-header-cell *matHeaderCellDef class="amount">Blocked</th>
+        <td mat-cell *matCellDef="let inspection" class="amount">
+          {{ inspection.blocked | number: '1.0-4' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="createdAt">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Created</th>
+        <td mat-cell *matCellDef="let inspection">
+          {{ inspection.createdAt | date: 'mediumDate' }}
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" class="open-row" (click)="open(row)"></tr>
+    </table>
+    @if (!inspections.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages of inspections"
+      hidePageSize
+      [length]="inspections.totalItems"
+      [pageIndex]="inspections.page"
+      [pageSize]="inspections.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

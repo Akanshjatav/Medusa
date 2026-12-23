@@ -13,6 +13,7 @@ import com.medusa.modules.inventory.api.StockReceipt;
 import com.medusa.modules.inventory.api.StockReceiptLine;
 import com.medusa.modules.inventory.api.StockReceiving;
 import com.medusa.modules.procurement.ProcurementModule;
+import com.medusa.modules.procurement.api.GoodsReceiptPosted;
 import com.medusa.modules.procurement.domain.GoodsReceiptStatus;
 import com.medusa.modules.procurement.domain.PurchaseOrderStatus;
 import com.medusa.modules.procurement.dto.GoodsReceiptLineRequest;
@@ -42,6 +43,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -78,12 +80,13 @@ public class GoodsReceiptService {
     private final StockReceiving stock;
     private final ConfigurationReader configuration;
     private final AuditRecorder audit;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     GoodsReceiptService(GoodsReceiptRepository receipts, GoodsReceiptLineRepository lines,
             PurchaseOrderRepository orders, PurchaseOrderLineRepository orderLines, NumberSequences numbers,
             References references, StockReceiving stock, ConfigurationReader configuration, AuditRecorder audit,
-            Clock clock) {
+            ApplicationEventPublisher events, Clock clock) {
         this.receipts = receipts;
         this.lines = lines;
         this.orders = orders;
@@ -93,6 +96,7 @@ public class GoodsReceiptService {
         this.stock = stock;
         this.configuration = configuration;
         this.audit = audit;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -207,6 +211,11 @@ public class GoodsReceiptService {
         orders.saveAndFlush(order);
         receipt.post(caller.id(), clock.instant(), posted.postingDate(), posted.documentId());
         receipt = receipts.saveAndFlush(receipt);
+        // Quality, when active, holds goods that must be inspected, in this transaction (decision 46).
+        events.publishEvent(new GoodsReceiptPosted(caller, receipt.getId(), receipt.getNumber(), order.getNumber(),
+                receipt.getWarehouseId(), posted.documentId(), received.stream()
+                        .map(line -> new GoodsReceiptPosted.Line(line.getId(), line.getProductId(), line.getUnitId(),
+                                line.getQuantity())).toList()));
         audit.record(caller, "procurement.receipt.posted", target(receipt),
                 receipt.getNumber() + " for " + order.getNumber());
         return response(caller, receipt);
