@@ -13,6 +13,7 @@ import java.util.UUID;
  * @param reversesId on a reversal, the document it undoes
  * @param reversedByIds the reversals of this document, oldest first
  * @param reversed true when they have undone it completely
+ * @param madeByModule made by another module, such as a dispatch of Sales; it cannot be reversed here
  */
 public record StockDocumentResponse(
         UUID id,
@@ -21,6 +22,7 @@ public record StockDocumentResponse(
         UUID reversesId,
         List<UUID> reversedByIds,
         boolean reversed,
+        boolean madeByModule,
         WarehouseReference warehouse,
         String reference,
         String note,

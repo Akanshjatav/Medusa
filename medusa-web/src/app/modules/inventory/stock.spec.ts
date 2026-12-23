@@ -37,6 +37,7 @@ const RECEIPT = {
   reversesId: null,
   reversedByIds: [] as string[],
   reversed: false,
+  madeByModule: false,
   warehouse: MAIN,
   reference: 'DN-1042',
   note: null,
@@ -429,6 +430,12 @@ describe('the stock pages', () => {
     (await request(`${DOCUMENTS}/d1`)).flush({ ...RECEIPT, reversed: true });
     await shows('Nothing on this document can be reversed.');
     expect(buttons('Reverse')).toHaveLength(0);
+  });
+
+  it('offers no reversal of a document that another module made', async () => {
+    await openDocument({ ...RECEIPT, madeByModule: true });
+    await shows('Another module made this document for DN-1042.');
+    expect(link('Reverse')).toBeUndefined();
   });
 
   it('refuses the reverse page without the permission', async () => {

@@ -52,7 +52,7 @@ public class StockReceivingService implements StockReceiving {
         try {
             Optional<UUID> earlier = log.claim(caller, receipt.key(), StockCommandService.hash(request, false));
             UUID id = earlier.orElseGet(() -> {
-                StockDocument draft = posting.createDraft(caller, request);
+                StockDocument draft = posting.createDraft(caller, request, true);
                 UUID posted = posting.post(caller, draft.getId()).getId();
                 log.complete(caller, receipt.key(), posted);
                 return posted;

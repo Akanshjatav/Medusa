@@ -274,7 +274,8 @@ public class StockReservationService implements StockReservations {
         }
         reserved.forEach((stock, total) -> balances.setReserved(stock, total, now));
         StockDocument draft = posting.createDraft(caller, new NewStockDocument(StockDocumentType.ISSUE,
-                issue.warehouseId(), Texts.optional(issue.reference()), Texts.optional(issue.note()), stockLines));
+                issue.warehouseId(), Texts.optional(issue.reference()), Texts.optional(issue.note()), stockLines),
+                true);
         UUID posted = posting.post(caller, draft.getId()).getId();
         log.complete(caller, issue.key(), posted);
         return posted;

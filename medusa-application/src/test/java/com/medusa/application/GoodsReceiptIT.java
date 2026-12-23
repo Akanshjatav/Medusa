@@ -128,6 +128,9 @@ class GoodsReceiptIT {
 
         JsonNode again = json(ok(call(app, "POST", RECEIPTS + "/" + firstId + "/post", admin, null)));
         assertThat(again.get("stockDocumentId").asString()).isEqualTo(posted.get("stockDocumentId").asString());
+        // The stock document belongs to the receipt: Inventory will not reverse it.
+        assertProblem(TestApi.reverseStock(app, admin, posted.get("stockDocumentId").asString()), 409, "CONFLICT");
+        assertThat(onHand()).containsEntry("HAM", "24");
         assertProblem(call(app, "PUT", RECEIPTS + "/" + firstId, admin, Map.of("lines", List.of(received(1, "1")))),
                 409, "CONFLICT");
         assertProblem(call(app, "POST", RECEIPTS + "/" + firstId + "/cancel", admin, null), 409, "CONFLICT");

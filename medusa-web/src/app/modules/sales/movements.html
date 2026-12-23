@@ -1,0 +1,97 @@
+<app-page-header [title]="texts().many" />
+<section class="panel flush">
+  <div class="toolbar">
+    <app-search-box
+      [label]="texts().searchLabel"
+      [value]="search()"
+      (search)="show({ search: $event })"
+    />
+    <mat-form-field appearance="outline" class="filter" subscriptSizing="dynamic">
+      <mat-label>Status</mat-label>
+      <mat-select [value]="status() ?? ''" (selectionChange)="show({ status: $event.value })">
+        <mat-option value="">All statuses</mat-option>
+        @for (option of statuses; track option) {
+          <mat-option [value]="option">{{ label(option) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    @if (order()) {
+      <button type="button" class="chip" (click)="show({ order: '' })">
+        One order only · show all
+      </button>
+    }
+    @if (items(); as items) {
+      <span>{{ items.totalItems }} found</span>
+    }
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (items(); as items) {
+    <table
+      mat-table
+      matSort
+      matSortDisableClear
+      [dataSource]="items.items"
+      [matSortActive]="sortColumn()"
+      [matSortDirection]="sortDirection()"
+      (matSortChange)="show({ sort: $event.active, direction: $event.direction || 'asc' })"
+    >
+      <ng-container matColumnDef="number">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Number</th>
+        <td mat-cell *matCellDef="let item">
+          <a class="record-link" [routerLink]="[texts().url, item.id]">{{ item.number }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="order">
+        <th mat-header-cell *matHeaderCellDef>Sales order</th>
+        <td mat-cell *matCellDef="let item">
+          <a [routerLink]="[ordersUrl, item.order.id]" (click)="$event.stopPropagation()">{{
+            item.order.number
+          }}</a>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="customer">
+        <th mat-header-cell *matHeaderCellDef>Customer</th>
+        <td mat-cell *matCellDef="let item">
+          {{ item.customer?.code }} · {{ item.customer?.name }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="carrierReference">
+        <th mat-header-cell *matHeaderCellDef>Carrier ref</th>
+        <td mat-cell *matCellDef="let item">{{ item.carrierReference }}</td>
+      </ng-container>
+      <ng-container matColumnDef="reason">
+        <th mat-header-cell *matHeaderCellDef>Reason</th>
+        <td mat-cell *matCellDef="let item">{{ item.reason }}</td>
+      </ng-container>
+      <ng-container matColumnDef="postingDate">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Posted</th>
+        <td mat-cell *matCellDef="let item">{{ item.postingDate | date: 'mediumDate' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+        <td mat-cell *matCellDef="let item"><app-sales-status [of]="item.status" /></td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+      <tr
+        mat-row
+        *matRowDef="let row; columns: columns()"
+        class="open-row"
+        (click)="open(row)"
+      ></tr>
+    </table>
+    @if (!items.totalItems) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+    <mat-paginator
+      aria-label="Pages"
+      hidePageSize
+      [length]="items.totalItems"
+      [pageIndex]="items.page"
+      [pageSize]="items.size"
+      [disabled]="state.busy()"
+      (page)="show({ page: $event.pageIndex })"
+    />
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

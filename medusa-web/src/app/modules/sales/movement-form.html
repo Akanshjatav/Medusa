@@ -1,0 +1,113 @@
+<app-page-header [title]="title()" [crumbs]="crumbs()" />
+<section class="panel">
+  @if (!allowed()) {
+    <p class="muted">You do not have permission to do this.</p>
+  } @else if (salesOrder(); as order) {
+    <div class="form-page">
+      <p class="muted">
+        @if (dispatching()) {
+          From {{ order.warehouse.code }} to {{ order.customer.code }} · {{ order.customer.name }}.
+          Only reserved stock can be sent; leave a line empty to send none of it.
+        } @else {
+          From {{ order.customer.code }} · {{ order.customer.name }} back into
+          {{ order.warehouse.code }}. Enter only what came back.
+        }
+        Quantities are in each product's base unit.
+      </p>
+      <div class="pair">
+        @if (!dispatching()) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Reason</mat-label>
+            <input matInput [formControl]="reason" autocomplete="off" required />
+            <mat-hint>Such as Damaged in transit.</mat-hint>
+            <mat-error>Say why the goods came back, in at most 500 characters.</mat-error>
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ dispatching() ? 'Carrier ref' : 'Customer ref' }}</mat-label>
+          <input matInput [formControl]="reference" autocomplete="off" />
+          <mat-hint>{{
+            dispatching()
+              ? 'Optional, such as a consignment number.'
+              : "Optional, the customer's return number."
+          }}</mat-hint>
+          <mat-error>Use at most 100 characters.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Note</mat-label>
+          <input matInput [formControl]="note" autocomplete="off" />
+          <mat-error>Use at most 2000 characters.</mat-error>
+        </mat-form-field>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Product</th>
+            <th class="amount">Ordered</th>
+            <th class="amount">Dispatched</th>
+            <th class="amount">{{ dispatching() ? 'Reserved' : 'Can return' }}</th>
+            <th>{{ dispatching() ? 'Send now' : 'Returned now' }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.line.lineNumber) {
+            <tr>
+              <td>{{ row.line.lineNumber }}</td>
+              <td>{{ row.line.product.code }} · {{ row.line.product.name }}</td>
+              <td class="amount">
+                {{ row.line.baseQuantity ?? row.line.quantity | number: '1.0-4' }}
+                {{ row.line.baseUnit?.code }}
+              </td>
+              <td class="amount">{{ row.line.dispatched | number: '1.0-4' }}</td>
+              <td class="amount">{{ row.open | number: '1.0-4' }}</td>
+              <td>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ row.line.baseUnit?.code }}</mat-label>
+                  <input
+                    matInput
+                    inputmode="decimal"
+                    autocomplete="off"
+                    [formControl]="row.quantity"
+                    [attr.aria-label]="'Quantity of line ' + row.line.lineNumber"
+                  />
+                  <mat-error>A number above 0.</mat-error>
+                </mat-form-field>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="muted">
+                {{
+                  dispatching()
+                    ? 'Nothing is reserved for this order, so there is nothing to send.'
+                    : 'Nothing was dispatched for this order, so nothing can come back.'
+                }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (nothing()) {
+        <p class="error" role="alert">Enter a quantity on at least one line.</p>
+      }
+      <p class="error" role="alert">{{ state.error() }}</p>
+      <div class="buttons">
+        <button matButton="filled" type="button" [disabled]="state.busy()" (click)="save(true)">
+          Save and post
+        </button>
+        <button matButton="outlined" type="button" [disabled]="state.busy()" (click)="save(false)">
+          Save draft
+        </button>
+        <a matButton [routerLink]="editing() ? [texts().url, editing()!.id] : [ordersUrl, order.id]"
+          >Cancel</a
+        >
+      </div>
+    </div>
+  } @else {
+    <p class="error" role="alert">{{ state.error() }}</p>
+    @if (state.busy()) {
+      <p class="muted">Loading…</p>
+    }
+  }
+</section>

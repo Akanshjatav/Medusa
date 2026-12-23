@@ -1,0 +1,135 @@
+@if (item(); as item) {
+  <app-page-header [title]="item.number + ' · ' + item.order.number" [crumbs]="crumbs()">
+    <app-sales-status status [of]="item.status" />
+    @if (mayChange() && item.status === 'DRAFT') {
+      <button matButton="filled" type="button" [disabled]="state.busy()" (click)="post(item)">
+        Post
+      </button>
+      <a matButton="outlined" [routerLink]="[texts().url, item.id, 'edit']">Edit</a>
+      <button matButton="outlined" type="button" [disabled]="state.busy()" (click)="cancel(item)">
+        Cancel
+      </button>
+    }
+  </app-page-header>
+  <p class="error" role="alert">{{ carried() || state.error() }}</p>
+  <section class="panel">
+    <dl class="fields">
+      <div>
+        <dt>Sales order</dt>
+        <dd>
+          <a [routerLink]="[ordersUrl, item.order.id]">{{ item.order.number }}</a>
+        </dd>
+      </div>
+      <div>
+        <dt>Customer</dt>
+        <dd>{{ item.customer.code }} · {{ item.customer.name }}</dd>
+      </div>
+      <div>
+        <dt>Warehouse</dt>
+        <dd>{{ item.warehouse.code }} · {{ item.warehouse.name }}</dd>
+      </div>
+      @if (kind() === 'dispatch') {
+        <div>
+          <dt>Deliver to</dt>
+          <dd>{{ addressText(item) }}</dd>
+        </div>
+        <div>
+          <dt>Carrier ref</dt>
+          <dd>{{ item.carrierReference ?? 'None' }}</dd>
+        </div>
+      } @else {
+        <div>
+          <dt>Reason</dt>
+          <dd>{{ item.reason }}</dd>
+        </div>
+        <div>
+          <dt>Customer ref</dt>
+          <dd>{{ item.customerReference ?? 'None' }}</dd>
+        </div>
+      }
+      <div>
+        <dt>Created</dt>
+        <dd>{{ item.createdAt | date: 'medium' }} by {{ who(item.createdBy) }}</dd>
+      </div>
+      @if (item.postedAt) {
+        <div>
+          <dt>Posted</dt>
+          <dd>
+            {{ item.postedAt | date: 'medium' }} by {{ who(item.postedBy) }}, stock date
+            {{ item.postingDate | date: 'mediumDate' }}
+          </dd>
+        </div>
+      }
+      @if (item.stockDocumentId) {
+        <div>
+          <dt>Stock document</dt>
+          <dd>
+            <a [routerLink]="[stockDocumentUrl, item.stockDocumentId]">Open in Inventory</a>
+          </dd>
+        </div>
+      }
+      <div class="wide">
+        <dt>Note</dt>
+        <dd>{{ item.note ?? 'No note.' }}</dd>
+      </div>
+    </dl>
+  </section>
+  <section class="panel flush">
+    <div class="toolbar">
+      <h2 class="section-title">Products ({{ item.lines.length }})</h2>
+    </div>
+    <table mat-table [dataSource]="item.lines">
+      <ng-container matColumnDef="line">
+        <th mat-header-cell *matHeaderCellDef>#</th>
+        <td mat-cell *matCellDef="let line">{{ line.lineNumber }}</td>
+      </ng-container>
+      <ng-container matColumnDef="orderLine">
+        <th mat-header-cell *matHeaderCellDef>Order line</th>
+        <td mat-cell *matCellDef="let line">{{ line.orderLine }}</td>
+      </ng-container>
+      <ng-container matColumnDef="product">
+        <th mat-header-cell *matHeaderCellDef>Product</th>
+        <td mat-cell *matCellDef="let line">
+          @if (line.product.code) {
+            <a class="record-link" [routerLink]="[productUrl, line.product.id]"
+              >{{ line.product.code }} · {{ line.product.name }}</a
+            >
+          } @else {
+            <span class="muted">A product that is no longer available</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="quantity">
+        <th mat-header-cell *matHeaderCellDef class="amount">Quantity</th>
+        <td mat-cell *matCellDef="let line" class="amount">
+          {{ line.quantity | number: '1.0-4' }} {{ line.baseUnit?.code }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="progress">
+        <th mat-header-cell *matHeaderCellDef>Order line dispatched</th>
+        <td mat-cell *matCellDef="let line">
+          {{ line.dispatched | number: '1.0-4' }} of {{ line.ordered | number: '1.0-4' }}, still
+          reserved {{ line.reserved | number: '1.0-4' }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="returned">
+        <th mat-header-cell *matHeaderCellDef>Order line returned</th>
+        <td mat-cell *matCellDef="let line">
+          {{ line.returned | number: '1.0-4' }} of {{ line.dispatched | number: '1.0-4' }}
+          dispatched
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns()"></tr>
+    </table>
+  </section>
+} @else {
+  <app-page-header
+    [title]="kind() === 'dispatch' ? 'Dispatch' : 'Customer return'"
+    [crumbs]="crumbs()"
+  />
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+}

@@ -47,6 +47,10 @@ public class StockDocument {
     @Column(updatable = false)
     private UUID reversesId;
 
+    /** Made by another module through the published API, and undone only there. */
+    @Column(name = "made_by_module", nullable = false)
+    private boolean madeByModule;
+
     private String reference;
 
     private String note;
@@ -135,6 +139,14 @@ public class StockDocument {
 
     public UUID getReversesId() {
         return reversesId;
+    }
+
+    public boolean isMadeByModule() {
+        return madeByModule;
+    }
+
+    public void madeByModule() {
+        madeByModule = true;
     }
 
     public String getReference() {

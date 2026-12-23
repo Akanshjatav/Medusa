@@ -60,7 +60,7 @@ class CustomerModuleIT {
 
     @BeforeEach
     void clean() {
-        jdbc.sql("truncate sales_customer_contacts, sales_customer_addresses, sales_customers").update();
+        jdbc.sql("truncate sales_return_lines, sales_returns, sales_dispatch_lines, sales_dispatches, sales_order_lines, sales_orders, sales_customer_contacts, sales_customer_addresses, sales_customers").update();
     }
 
     @Test

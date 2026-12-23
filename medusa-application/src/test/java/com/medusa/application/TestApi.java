@@ -65,6 +65,16 @@ final class TestApi {
                         : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))));
     }
 
+    /** Asks Inventory to reverse a whole stock document, under a new key. */
+    static HttpResponse<String> reverseStock(ConfigurableApplicationContext instance, String token, String documentId)
+            throws IOException, InterruptedException {
+        return send(request(instance, "/api/v1/inventory/stock-documents/" + documentId + "/reverse")
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                .POST(HttpRequest.BodyPublishers.ofString("{\"note\":\"Wrong goods\"}")));
+    }
+
     static HttpRequest.Builder request(ConfigurableApplicationContext instance, String path) {
         String port = instance.getEnvironment().getRequiredProperty("local.server.port");
         return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));

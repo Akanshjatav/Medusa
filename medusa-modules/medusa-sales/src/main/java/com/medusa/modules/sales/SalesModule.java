@@ -20,6 +20,10 @@ public class SalesModule implements PlatformModule {
 
     public static final String CUSTOMER_READ = "sales.customer.read";
     public static final String CUSTOMER_MANAGE = "sales.customer.manage";
+    public static final String ORDER_READ = "sales.order.read";
+    public static final String ORDER_MANAGE = "sales.order.manage";
+    public static final String DISPATCH = "sales.dispatch.manage";
+    public static final String RETURN = "sales.return.manage";
 
     @Override
     public ModuleDescriptor descriptor() {
@@ -37,11 +41,21 @@ public class SalesModule implements PlatformModule {
         return List.of(
                 new PermissionDefinition(CUSTOMER_READ, "View customers, their contacts and delivery addresses"),
                 new PermissionDefinition(CUSTOMER_MANAGE,
-                        "Create and change customers, their contacts and delivery addresses"));
+                        "Create and change customers, their contacts and delivery addresses"),
+                new PermissionDefinition(ORDER_READ, "View sales orders and the stock available for them"),
+                new PermissionDefinition(ORDER_MANAGE,
+                        "Create, change, confirm, cancel and close sales orders; confirming reserves stock"),
+                new PermissionDefinition(DISPATCH, "Create and post dispatches; posting issues the reserved stock"),
+                new PermissionDefinition(RETURN,
+                        "Create and post customer returns; posting receives the goods back into stock"));
     }
 
     @Override
     public List<NavigationDefinition> navigation() {
-        return List.of(new NavigationDefinition(ID, "sales.customers", "Customers", CUSTOMER_READ));
+        return List.of(
+                new NavigationDefinition(ID, "sales.orders", "Sales orders", ORDER_READ),
+                new NavigationDefinition(ID, "sales.dispatches", "Dispatches", ORDER_READ),
+                new NavigationDefinition(ID, "sales.returns", "Customer returns", ORDER_READ),
+                new NavigationDefinition(ID, "sales.customers", "Customers", CUSTOMER_READ));
     }
 }

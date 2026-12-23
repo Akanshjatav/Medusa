@@ -1,0 +1,118 @@
+<app-page-header [title]="title()" [crumbs]="crumbs" />
+<section class="panel">
+  @if (!allowed) {
+    <p class="muted">You do not have permission to do this.</p>
+  } @else {
+    <form class="form-page" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="pair">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Customer</mat-label>
+          <mat-select formControlName="customerId" required>
+            @for (customer of customers(); track customer.id) {
+              <mat-option [value]="customer.id"
+                >{{ customer.code }} · {{ customer.name }}</mat-option
+              >
+            }
+          </mat-select>
+          <mat-error>Choose a customer.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Deliver to</mat-label>
+          <mat-select formControlName="deliveryAddressId">
+            <mat-option value="">The customer's default address</mat-option>
+            @for (address of addresses(); track address.id) {
+              <mat-option [value]="address.id">{{ addressLabel(address) }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>The order keeps a copy of this address.</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Warehouse</mat-label>
+          <mat-select formControlName="warehouseId" required>
+            @for (warehouse of warehouses(); track warehouse.id) {
+              <mat-option [value]="warehouse.id"
+                >{{ warehouse.code }} · {{ warehouse.name }}</mat-option
+              >
+            }
+          </mat-select>
+          <mat-hint>Where the goods are sent from.</mat-hint>
+          <mat-error>Choose a warehouse.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Requested on</mat-label>
+          <input matInput type="date" formControlName="requestedOn" />
+          <mat-hint>Optional, when the customer wants the goods.</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Customer ref</mat-label>
+          <input matInput formControlName="customerReference" autocomplete="off" />
+          <mat-hint>Optional, such as the customer's order number.</mat-hint>
+          <mat-error>Use at most 100 characters.</mat-error>
+        </mat-form-field>
+      </div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Note</mat-label>
+        <textarea matInput formControlName="note" rows="2"></textarea>
+        <mat-error>Use at most 2000 characters.</mat-error>
+      </mat-form-field>
+
+      <fieldset class="lines">
+        <legend>Products</legend>
+        @for (line of lines(); track line; let index = $index) {
+          <div class="line" [formGroup]="line.form">
+            <app-sales-product-field [control]="line.form.controls.product" />
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Quantity</mat-label>
+              <input matInput formControlName="quantity" inputmode="decimal" autocomplete="off" />
+              <mat-error>A number above 0, at most 4 decimals.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Unit</mat-label>
+              <mat-select formControlName="unitId">
+                @for (unit of unitsOf(line); track unit.id) {
+                  <mat-option [value]="unit.id">{{ unit.code }}</mat-option>
+                }
+              </mat-select>
+              @if (hintOf(line); as hint) {
+                <mat-hint>{{ hint }}</mat-hint>
+              }
+              <mat-error>Choose a unit.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="line-note" subscriptSizing="dynamic">
+              <mat-label>Line note</mat-label>
+              <input matInput formControlName="note" autocomplete="off" />
+              <mat-error>Use at most 500 characters.</mat-error>
+            </mat-form-field>
+            @if (lines().length > 1) {
+              <button
+                matIconButton
+                type="button"
+                [attr.aria-label]="'Remove product ' + (index + 1)"
+                (click)="removeLine(index)"
+              >
+                <app-icon name="close" />
+              </button>
+            }
+          </div>
+        }
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="lines().length >= maxLines"
+          (click)="addLine()"
+        >
+          <app-icon name="add" />
+          Add product
+        </button>
+      </fieldset>
+
+      <p class="error" role="alert">{{ state.error() }}</p>
+      <div class="buttons">
+        <button matButton="filled" type="submit" [disabled]="state.busy()">
+          {{ id() ? 'Save' : 'Save as draft' }}
+        </button>
+        <a matButton [routerLink]="id() ? [url, id()] : [url]">Cancel</a>
+      </div>
+    </form>
+  }
+</section>

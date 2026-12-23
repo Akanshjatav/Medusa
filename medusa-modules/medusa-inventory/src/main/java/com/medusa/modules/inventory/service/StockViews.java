@@ -74,7 +74,7 @@ class StockViews {
         boolean whollyReversed = documentLines.stream().allMatch(line ->
                 line.getBaseQuantity().compareTo(reversed.getOrDefault(line.getId(), BigDecimal.ZERO)) == 0);
         return new StockDocumentResponse(document.getId(), document.getType(), document.getStatus(),
-                document.getReversesId(), reversedBy, whollyReversed,
+                document.getReversesId(), reversedBy, whollyReversed, document.isMadeByModule(),
                 names.warehouse(document.getWarehouseId()), document.getReference(), document.getNote(),
                 document.getPostingDate(), document.getPostedAt(), document.getPostedBy(), document.getCancelledAt(),
                 document.getCancelledBy(), document.getCreatedAt(), document.getCreatedBy(), lineResponses);

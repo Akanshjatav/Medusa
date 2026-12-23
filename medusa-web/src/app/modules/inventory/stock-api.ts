@@ -124,6 +124,8 @@ export interface StockDocument {
   readonly reversedByIds: readonly string[];
   /** Whether they have undone it completely. */
   readonly reversed: boolean;
+  /** Made by another module, such as a dispatch of Sales; corrected there, never reversed here. */
+  readonly madeByModule: boolean;
   readonly warehouse: WarehouseReference;
   readonly reference: string | null;
   readonly note: string | null;
@@ -145,7 +147,12 @@ export function documentTitle(document: StockDocument): string {
 
 /** Whether anything on the document can still be reversed. */
 export function canBeReversed(document: StockDocument): boolean {
-  return document.status === 'POSTED' && document.type !== 'REVERSAL' && !document.reversed;
+  return (
+    document.status === 'POSTED' &&
+    document.type !== 'REVERSAL' &&
+    !document.reversed &&
+    !document.madeByModule
+  );
 }
 
 /** In the base unit, rounded to the 4 decimals that the backend stores. */

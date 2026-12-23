@@ -91,6 +91,12 @@ public class StockPostingService {
      */
     @Transactional
     public StockDocument createDraft(AuthenticatedUser caller, NewStockDocument request) {
+        return createDraft(caller, request, false);
+    }
+
+    /** As {@link #createDraft(AuthenticatedUser, NewStockDocument)}; {@code madeByModule} for the published API. */
+    @Transactional
+    public StockDocument createDraft(AuthenticatedUser caller, NewStockDocument request, boolean madeByModule) {
         UUID organization = caller.organizationId();
         if (request.lines() == null || request.lines().isEmpty()) {
             throw unusable("A stock document needs at least one line.");
@@ -102,8 +108,12 @@ public class StockPostingService {
             throw new IllegalArgumentException("A reversal is made only from the document it reverses");
         }
         requireActiveWarehouse(organization, request.warehouseId());
-        StockDocument document = documents.saveAndFlush(new StockDocument(organization, caller.id(), request.type(),
-                request.warehouseId(), Texts.optional(request.reference()), Texts.optional(request.note())));
+        StockDocument created = new StockDocument(organization, caller.id(), request.type(),
+                request.warehouseId(), Texts.optional(request.reference()), Texts.optional(request.note()));
+        if (madeByModule) {
+            created.madeByModule();
+        }
+        StockDocument document = documents.saveAndFlush(created);
         int number = 0;
         for (NewStockLine line : request.lines()) {
             number++;
@@ -214,6 +224,11 @@ public class StockPostingService {
         }
         if (original.getType() == StockDocumentType.REVERSAL) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A reversal cannot be reversed.");
+        }
+        if (original.isMadeByModule()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This document belongs to "
+                    + (original.getReference() == null ? "another module's record" : original.getReference())
+                    + " and is corrected there, for example with a return; it cannot be reversed here.");
         }
         List<StockDocumentLine> originalLines = lines.findByDocumentIdOrderByLineNumber(original.getId());
         // The original is locked, so no other reversal of it can change this meanwhile.

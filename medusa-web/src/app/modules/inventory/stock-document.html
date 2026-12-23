@@ -28,6 +28,13 @@
     @if (document.status === 'DRAFT') {
       <p class="muted">This is a draft. Stock does not change until it is posted.</p>
     }
+    @if (document.madeByModule) {
+      <p class="muted">
+        Another module made this document{{
+          document.reference ? ' for ' + document.reference : ''
+        }}. It is corrected there, for example with a return, and cannot be reversed here.
+      </p>
+    }
     <dl class="fields">
       <div>
         <dt>Warehouse</dt>
