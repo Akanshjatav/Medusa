@@ -20,4 +20,5 @@ export const Permissions = {
   configurationImport: 'platform.configuration.import',
   eventRead: 'platform.event.read',
   eventRetry: 'platform.event.retry',
+  webhookManage: 'platform.webhook.manage',
 } as const;

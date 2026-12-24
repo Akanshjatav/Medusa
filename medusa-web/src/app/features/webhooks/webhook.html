@@ -1,0 +1,153 @@
+<app-page-header [title]="title()" [crumbs]="crumbs">
+  @if (webhook(); as webhook) {
+    <span status class="chip" [class.good]="webhook.active">{{
+      webhook.active ? 'On' : 'Off'
+    }}</span>
+  }
+  @if (webhook(); as webhook) {
+    <button
+      matButton="outlined"
+      type="button"
+      [disabled]="state.busy()"
+      (click)="newSecret(webhook)"
+    >
+      New secret
+    </button>
+    <button matButton="outlined" type="button" [disabled]="state.busy()" (click)="delete(webhook)">
+      Delete
+    </button>
+  }
+</app-page-header>
+<p class="error" role="alert">{{ state.error() }}</p>
+
+@if (secret(); as secret) {
+  <section class="panel secret">
+    <h2>Secret</h2>
+    <p>Copy it now and give it to the receiving system. It is not shown again.</p>
+    <code>{{ secret }}</code>
+    <p class="muted">
+      Every request carries Medusa-Signature: t=&lt;time&gt;,v1=&lt;HMAC-SHA256 of "time.body" with
+      this secret&gt;, and Medusa-Event-Id, the same on every try.
+    </p>
+  </section>
+}
+
+@if (id() && !webhook()) {
+  @if (state.busy()) {
+    <p class="muted">Loading…</p>
+  }
+} @else {
+  <section class="panel">
+    <form class="form-page" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <p class="success" role="status">{{ saved() }}</p>
+      <mat-form-field appearance="outline">
+        <mat-label>Name</mat-label>
+        <input matInput formControlName="name" autocomplete="off" />
+        <mat-error>Enter a name of at most 100 characters.</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>URL</mat-label>
+        <input matInput formControlName="url" autocomplete="off" spellcheck="false" />
+        <mat-hint>Where events are posted, such as https://erp.example.com/medusa</mat-hint>
+        <mat-error>Enter an address starting with https://.</mat-error>
+      </mat-form-field>
+      <fieldset>
+        <legend>Events</legend>
+        @for (event of events(); track event.type) {
+          <mat-checkbox
+            [checked]="chosen().has(event.type)"
+            (change)="toggle(event.type, $event.checked)"
+          >
+            {{ event.description }}
+            <span class="key">{{ event.type }}</span>
+          </mat-checkbox>
+        }
+        @if (noEvents()) {
+          <p class="error" role="alert">Choose at least one event.</p>
+        }
+      </fieldset>
+      <mat-checkbox formControlName="active">On: send events now</mat-checkbox>
+      <div class="buttons">
+        <button matButton="filled" type="submit" [disabled]="state.busy()">
+          {{ webhook() ? 'Save' : 'Create webhook' }}
+        </button>
+        <a matButton [routerLink]="url">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  @if (webhook(); as webhook) {
+    <section class="panel flush">
+      <div class="toolbar">
+        <h2>Delivery log</h2>
+        <span>The newest 200, kept for 90 days.</span>
+      </div>
+      @if (deliveries().length) {
+        <div class="table">
+          <table mat-table [dataSource]="deliveries()">
+            <ng-container matColumnDef="occurredAt">
+              <th mat-header-cell *matHeaderCellDef>Happened</th>
+              <td mat-cell *matCellDef="let delivery">
+                {{ delivery.occurredAt | date: 'medium' }}
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="eventType">
+              <th mat-header-cell *matHeaderCellDef>Event</th>
+              <td mat-cell *matCellDef="let delivery">
+                <span class="key">{{ delivery.eventType }}</span>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef>Status</th>
+              <td mat-cell *matCellDef="let delivery">
+                <span
+                  class="chip"
+                  [class.good]="delivery.status === 'DELIVERED'"
+                  [class.bad]="delivery.status === 'FAILED'"
+                  >{{ statusLabel(delivery) }}</span
+                >
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="attempts">
+              <th mat-header-cell *matHeaderCellDef>Tries</th>
+              <td mat-cell *matCellDef="let delivery">{{ delivery.attempts }}</td>
+            </ng-container>
+            <ng-container matColumnDef="answer">
+              <th mat-header-cell *matHeaderCellDef>Answer</th>
+              <td mat-cell *matCellDef="let delivery" class="reason">
+                {{ answer(delivery) }}
+                @if (delivery.lastError) {
+                  <div class="muted">{{ delivery.lastError }}</div>
+                }
+                @if (delivery.status === 'PENDING') {
+                  <div class="muted">Next try {{ delivery.nextAttemptAt | date: 'medium' }}</div>
+                }
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="action">
+              <th mat-header-cell *matHeaderCellDef>
+                <span class="cdk-visually-hidden">Actions</span>
+              </th>
+              <td mat-cell *matCellDef="let delivery" class="row-actions">
+                @if (delivery.status === 'FAILED') {
+                  <button
+                    matButton="filled"
+                    type="button"
+                    [disabled]="state.busy()"
+                    (click)="retry(webhook, delivery)"
+                  >
+                    Try again
+                  </button>
+                }
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="columns"></tr>
+            <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          </table>
+        </div>
+      } @else {
+        <p class="empty">Nothing was sent yet.</p>
+      }
+    </section>
+  }
+}

@@ -33,6 +33,7 @@ public final class PlatformPermissions {
     public static final String CONFIGURATION_IMPORT = "platform.configuration.import";
     public static final String EVENT_READ = "platform.event.read";
     public static final String EVENT_RETRY = "platform.event.retry";
+    public static final String WEBHOOK_MANAGE = "platform.webhook.manage";
 
     public static final Map<String, String> DESCRIPTIONS = Map.ofEntries(
             entry(USER_READ, "View users"),
@@ -54,7 +55,8 @@ public final class PlatformPermissions {
             entry(CONFIGURATION_EXPORT, "Export settings, custom fields and shared views to move them to another installation"),
             entry(CONFIGURATION_IMPORT, "Preview and import configuration from another installation"),
             entry(EVENT_READ, "View the delivery of events between modules"),
-            entry(EVENT_RETRY, "Deliver stuck events again"));
+            entry(EVENT_RETRY, "Deliver stuck events again"),
+            entry(WEBHOOK_MANAGE, "Set up webhooks that send events to other systems, and see what was sent"));
 
     private PlatformPermissions() {
     }

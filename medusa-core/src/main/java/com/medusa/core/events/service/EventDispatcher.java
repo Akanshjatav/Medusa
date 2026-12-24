@@ -95,7 +95,8 @@ public class EventDispatcher {
             Optional<EventReceiver<?>> receiver = receivers.find(due.receiver());
             if (receiver.isEmpty()) {
                 finish(id, "SKIPPED", due.attempts(), "The receiver is no longer part of the application");
-            } else if (!modules.isActive(receiver.get().moduleId())) {
+            } else if (!receiver.get().moduleId().equals(PlatformEventReceiver.MODULE_ID)
+                    && !modules.isActive(receiver.get().moduleId())) {
                 finish(id, "SKIPPED", due.attempts(), "Its module was off");
             } else {
                 receive(receiver.get(), due);

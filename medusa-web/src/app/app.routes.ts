@@ -102,6 +102,24 @@ export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes
           loadComponent: () => import('./features/events/events').then((m) => m.Events),
         },
         {
+          path: 'admin/webhooks',
+          title: 'Webhooks | MEDUSA',
+          canActivate: [requirePermission(Permissions.webhookManage)],
+          loadComponent: () => import('./features/webhooks/webhooks').then((m) => m.Webhooks),
+        },
+        {
+          path: 'admin/webhooks/new',
+          title: 'New webhook | MEDUSA',
+          canActivate: [requirePermission(Permissions.webhookManage)],
+          loadComponent: () => import('./features/webhooks/webhook').then((m) => m.WebhookPage),
+        },
+        {
+          path: 'admin/webhooks/:id',
+          title: 'Webhook | MEDUSA',
+          canActivate: [requirePermission(Permissions.webhookManage)],
+          loadComponent: () => import('./features/webhooks/webhook').then((m) => m.WebhookPage),
+        },
+        {
           path: 'admin/roles',
           title: 'Roles | MEDUSA',
           canActivate: [requirePermission(Permissions.roleRead)],

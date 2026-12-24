@@ -24,7 +24,7 @@ class MedusaApplicationIT {
                 assertThat(tableExists(jdbc, "platform_metadata")).isTrue();
                 assertThat(tableExists(jdbc, "flyway_schema_history")).isFalse();
                 assertThat(jdbc.sql("select count(*) from flyway_schema_history_core where success")
-                        .query(Integer.class).single()).isEqualTo(11);
+                        .query(Integer.class).single()).isEqualTo(12);
             }
         }
     }

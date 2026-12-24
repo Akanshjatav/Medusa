@@ -12,6 +12,9 @@ medusa:
   # Shared by installations that move configuration to each other; at least 32 characters.
   transfer:
     key: ${MEDUSA_TRANSFER_KEY:}
+  # Webhook secrets are stored encrypted with it; at least 32 characters. Without it, webhooks are off.
+  webhooks:
+    key: ${MEDUSA_WEBHOOK_KEY:}
 
 spring:
   application:

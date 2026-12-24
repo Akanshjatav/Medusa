@@ -91,6 +91,12 @@ export class Shell implements OnInit {
           permission: Permissions.eventRead,
         },
         {
+          label: 'Webhooks',
+          url: '/admin/webhooks',
+          icon: 'transfer' as const,
+          permission: Permissions.webhookManage,
+        },
+        {
           label: 'Custom fields',
           url: '/admin/custom-fields',
           icon: 'tune' as const,

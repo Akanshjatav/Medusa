@@ -6,6 +6,10 @@ medusa:
   # Local only: every development installation shares it, so packages move between them.
   transfer:
     key: ${MEDUSA_TRANSFER_KEY:medusa-development-transfer-key-local-only}
+  # Local only: a shared key, and webhooks may reach this machine and use plain http.
+  webhooks:
+    key: ${MEDUSA_WEBHOOK_KEY:medusa-development-webhook-key-local-only}
+    allow-private: true
   # Created at first startup by DevelopmentBootstrap, which only runs in this profile.
   development:
     organization-code: default
