@@ -6,6 +6,7 @@ import com.medusa.core.organizations.entity.Organization;
 import com.medusa.core.users.entity.User;
 import com.medusa.core.users.repository.UserOrganizationRepository;
 import com.medusa.core.users.repository.UserRepository;
+import io.micrometer.core.instrument.Metrics;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
@@ -99,6 +100,8 @@ public class LoginService {
     private BadCredentialsException reject(User user, String reason, String address) {
         throttle.failed(address);
         audit.record(FAILED, null, null, user == null ? null : target(user), reason);
+        // The application's registry is added to the global one, so this shows in the metrics.
+        Metrics.counter("medusa.logins.failed", "reason", reason.replace(' ', '-')).increment();
         return new BadCredentialsException("Login rejected");
     }
 

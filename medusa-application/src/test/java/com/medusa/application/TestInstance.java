@@ -44,6 +44,7 @@ final class TestInstance {
             PostgreSQLContainer postgres, Class<?>[] extraConfiguration, String... arguments) {
         Stream<String> defaults = Stream.of(
                 "--server.port=0",
+                "--management.server.port=0",
                 "--medusa.instance.id=test",
                 "--medusa.instance.public-base-url=http://localhost",
                 "--medusa.security.jwt.private-key-file=" + KEY_FILE,

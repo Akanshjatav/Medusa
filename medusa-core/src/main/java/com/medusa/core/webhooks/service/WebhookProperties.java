@@ -36,7 +36,7 @@ public record WebhookProperties(String key, Boolean allowPrivate, List<String> a
         poll = poll == null ? Duration.ofSeconds(10) : poll;
     }
 
-    boolean enabled() {
+    public boolean enabled() {
         return key != null && key.length() >= MIN_KEY_LENGTH;
     }
 

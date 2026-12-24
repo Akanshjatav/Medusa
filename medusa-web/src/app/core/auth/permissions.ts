@@ -21,4 +21,5 @@ export const Permissions = {
   eventRead: 'platform.event.read',
   eventRetry: 'platform.event.retry',
   webhookManage: 'platform.webhook.manage',
+  systemRead: 'platform.system.read',
 } as const;

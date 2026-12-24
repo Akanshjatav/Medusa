@@ -1,0 +1,43 @@
+<app-page-header title="System health" />
+<section class="panel">
+  <div class="toolbar">
+    @if (report(); as report) {
+      <span class="overall" [class]="'mark ' + report.status.toLowerCase()" role="status">
+        <span class="dot"></span>{{ words[report.status] }}
+      </span>
+      <span class="muted">Checked {{ report.checkedAt | date: 'medium' }}</span>
+    }
+    <button matButton="outlined" type="button" [disabled]="state.busy()" (click)="check()">
+      Check again
+    </button>
+  </div>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (report(); as report) {
+    <ul class="cards">
+      @for (card of report.cards; track card.key) {
+        <li class="card" [class]="'card ' + card.status.toLowerCase()">
+          <div class="head">
+            <span [class]="'mark ' + card.status.toLowerCase()"
+              ><span class="dot"></span
+              ><span class="cdk-visually-hidden">{{ words[card.status] }}: </span></span
+            >
+            <h2>{{ card.name }}</h2>
+          </div>
+          <p class="summary">{{ card.summary }}</p>
+          @if (card.detail) {
+            <p class="muted">{{ card.detail }}</p>
+          }
+          @if (card.link) {
+            <a [routerLink]="card.link">Open {{ card.name.toLowerCase() }}</a>
+          }
+        </li>
+      }
+    </ul>
+    <p class="muted">
+      Monitoring tools read the full health and the metrics from the management port, which only the
+      server itself can reach. See ops/RECOVERY.md for backups.
+    </p>
+  } @else if (state.busy()) {
+    <p class="empty">Checking…</p>
+  }
+</section>

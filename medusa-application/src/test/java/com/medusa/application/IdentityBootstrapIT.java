@@ -46,6 +46,7 @@ class IdentityBootstrapIT {
                             "platform.event.read",
                             "platform.event.retry",
                             "platform.webhook.manage",
+                            "platform.system.read",
                             "platform.role.read",
                             "platform.role.manage",
                             "platform.module.read",
@@ -72,7 +73,7 @@ class IdentityBootstrapIT {
             assertThat(count(jdbc, "organizations")).isEqualTo(1);
             assertThat(count(jdbc, "roles")).isEqualTo(1);
             assertThat(count(jdbc, "user_roles")).isEqualTo(1);
-            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(21);
+            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(22);
             assertThat(count(jdbc, "role_permissions")).isEqualTo(count(jdbc, "permissions"));
         }
     }
@@ -81,7 +82,7 @@ class IdentityBootstrapIT {
     void otherProfilesRegisterPermissionsButCreateNoUsers() {
         try (ConfigurableApplicationContext context = start("production", "unused")) {
             JdbcClient jdbc = context.getBean(JdbcClient.class);
-            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(21);
+            assertThat(count(jdbc, "permissions where permission_key like 'platform.%'")).isEqualTo(22);
             assertThat(count(jdbc, "users")).isZero();
             assertThat(count(jdbc, "organizations")).isZero();
         }

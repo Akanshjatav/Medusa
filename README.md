@@ -55,7 +55,10 @@ Outside dev these have to be set as env variables:
 - `MEDUSA_DB_URL`, `MEDUSA_DB_USERNAME`, `MEDUSA_DB_PASSWORD`
 - `MEDUSA_JWT_PRIVATE_KEY_FILE` (or `MEDUSA_JWT_PRIVATE_KEY`) - RSA key, one per instance, don't commit it
 
-Optional: `MEDUSA_ACCESS_TOKEN_LIFETIME` (default 15m), `MEDUSA_SERVER_PORT` (default 8080).
+Optional: `MEDUSA_ACCESS_TOKEN_LIFETIME` (default 15m), `MEDUSA_SERVER_PORT` (default 8080),
+`MEDUSA_MANAGEMENT_PORT` (default 9091, health details and metrics, this machine only).
+
+Backups, restore and monitoring: see [ops/RECOVERY.md](ops/RECOVERY.md).
 
 Making a key:
 

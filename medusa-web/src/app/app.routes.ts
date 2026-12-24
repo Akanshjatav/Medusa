@@ -96,6 +96,13 @@ export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes
             ),
         },
         {
+          path: 'admin/system-health',
+          title: 'System health | MEDUSA',
+          canActivate: [requirePermission(Permissions.systemRead)],
+          loadComponent: () =>
+            import('./features/system-health/system-health').then((m) => m.SystemHealth),
+        },
+        {
           path: 'admin/events',
           title: 'Events | MEDUSA',
           canActivate: [requirePermission(Permissions.eventRead)],

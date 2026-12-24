@@ -85,6 +85,12 @@ export class Shell implements OnInit {
           permission: Permissions.moduleRead,
         },
         {
+          label: 'System health',
+          url: '/admin/system-health',
+          icon: 'dashboard' as const,
+          permission: Permissions.systemRead,
+        },
+        {
           label: 'Events',
           url: '/admin/events',
           icon: 'transfer' as const,
