@@ -41,10 +41,30 @@ final class TestApi {
         return token(instance, "admin");
     }
 
+    /**
+     * Logs in with the shared test password. A user an administrator just made must choose their own
+     * password first; this does it twice, ending on the shared password again, so tests can log in
+     * the same way later.
+     */
     static String token(ConfigurableApplicationContext instance, String username)
             throws IOException, InterruptedException {
         HttpResponse<String> response = login(instance, username, PASSWORD);
         assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode login = json(response);
+        String token = login.get("accessToken").asString();
+        if (login.get("passwordChangeRequired").asBoolean()) {
+            String between = PASSWORD + "-chosen";
+            token = changePassword(instance, token, PASSWORD, between);
+            token = changePassword(instance, token, between, PASSWORD);
+        }
+        return token;
+    }
+
+    private static String changePassword(ConfigurableApplicationContext instance, String token, String from,
+            String to) throws IOException, InterruptedException {
+        HttpResponse<String> response = call(instance, "POST", "/api/v1/auth/password", token,
+                Map.of("currentPassword", from, "newPassword", to));
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         return json(response).get("accessToken").asString();
     }
 

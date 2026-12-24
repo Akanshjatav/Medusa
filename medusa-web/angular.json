@@ -29,10 +29,7 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "node_modules/@fontsource-variable/lexend-deca/index.css",
-              "src/styles.scss"
-            ]
+            "styles": ["node_modules/@fontsource-variable/lexend-deca/index.css", "src/styles.scss"]
           },
           "configurations": {
             "production": {
@@ -48,7 +45,12 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": false },
+                "fonts": true
+              }
             },
             "development": {
               "optimization": false,

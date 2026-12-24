@@ -54,6 +54,10 @@ class MigrationOrchestrator implements InitializingBean {
                 // baseline Flyway would refuse; version 0 keeps the module's V1 from being skipped.
                 .baselineOnMigrate(!namespace.isCore())
                 .baselineVersion("0")
+                // A database started at the same moment, as after a reboot, may need a while before it
+                // answers: try again for about 40 seconds (waits of 1, 2, 4, then 5 seconds) before failing.
+                .connectRetries(10)
+                .connectRetriesInterval(5)
                 .load()
                 .migrate();
         log.info("Migrated namespace {}: {} migration(s) applied, schema version {}",

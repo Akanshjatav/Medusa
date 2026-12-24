@@ -83,6 +83,9 @@ class UserAdministrationIT {
         assertThat(created.body().replace("passwordChangeRequired", "")).doesNotContainIgnoringCase("password")
                 .doesNotContain("$2");
         assertThat(json(get(app, USERS + "/" + user.get("id").asString(), admin))).isEqualTo(user);
+        // The administrator chose the password, so Sam must choose their own before anything else.
+        assertThat(user.get("passwordChangeRequired").asBoolean()).isTrue();
+        assertThat(json(login(app, "sam", PASSWORD)).get("passwordChangeRequired").asBoolean()).isTrue();
 
         JsonNode me = json(get(app, "/api/v1/auth/me", token(app, "sam")));
         assertThat(me.get("organization").get("code").asString()).isEqualTo("default");

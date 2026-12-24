@@ -84,7 +84,7 @@ public class UserAdministrationService {
                 .toList());
     }
 
-    /** The new user joins the caller's organization and has no roles yet. */
+    /** The new user joins the caller's organization, has no roles yet and must choose a new password. */
     @PreAuthorize("hasAuthority('" + PlatformPermissions.USER_CREATE + "')")
     @Transactional
     public UserResponse create(CurrentUser caller, CreateUserRequest request) {
@@ -95,8 +95,10 @@ public class UserAdministrationService {
         if (users.existsByEmail(User.normalize(request.email()))) {
             throw new ApiException(HttpStatus.CONFLICT, "EMAIL_TAKEN", "This email is already in use.");
         }
-        User user = users.saveAndFlush(new User(
-                request.username(), request.email(), passwordEncoder.encode(request.password())));
+        User user = new User(request.username(), request.email(), "-");
+        // The administrator chose this password, so the new user must choose their own at the first login.
+        user.changePassword(passwordEncoder.encode(request.password()), true, Instant.now());
+        user = users.saveAndFlush(user);
         memberships.save(new UserOrganization(
                 user, organizations.getReferenceById(caller.organizationId())));
         record(caller, "user.created", user, null);
