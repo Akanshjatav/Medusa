@@ -1,0 +1,29 @@
+.filters {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+
+  mat-form-field {
+    width: 15rem;
+  }
+
+  .date {
+    width: 11rem;
+  }
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  padding: 0.5rem 1rem 0.75rem;
+}
+
+.amount {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.reference {
+  color: var(--mds-muted);
+  font-size: 0.8125rem;
+}

@@ -3,6 +3,7 @@ import { INVENTORY_MODULE } from './modules/inventory/inventory-manifest';
 import { PLANNING_MODULE } from './modules/planning/planning-manifest';
 import { PROCUREMENT_MODULE } from './modules/procurement/procurement-manifest';
 import { QUALITY_MODULE } from './modules/quality/quality-manifest';
+import { REPORTS_MODULE } from './modules/reports/reports-manifest';
 import { RULES_MODULE } from './modules/rules/rules-manifest';
 import { SALES_MODULE } from './modules/sales/sales-manifest';
 import { SAMPLE_MODULE } from './modules/sample/sample-manifest';
@@ -25,4 +26,5 @@ export const COMPILED_MODULES: readonly FrontendModuleManifest[] = [
   PLANNING_MODULE,
   WORKFLOW_MODULE,
   RULES_MODULE,
+  REPORTS_MODULE,
 ];

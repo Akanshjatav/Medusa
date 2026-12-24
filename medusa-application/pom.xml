@@ -63,6 +63,11 @@
         </dependency>
         <dependency>
             <groupId>com.medusa</groupId>
+            <artifactId>medusa-reports</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.medusa</groupId>
             <artifactId>medusa-workflow</artifactId>
             <scope>runtime</scope>
         </dependency>
