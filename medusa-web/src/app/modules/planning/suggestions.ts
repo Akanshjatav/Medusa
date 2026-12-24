@@ -12,11 +12,12 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
+import { FormControl } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../core/ui/action-state';
+import { Choice, ChoiceField } from '../../core/ui/choice-field';
 import { listParams, toText } from '../../core/ui/list-query';
 import { PageHeader } from '../../core/ui/page-header';
 import {
@@ -24,7 +25,6 @@ import {
   PlanningApi,
   PLANS_URL,
   PRODUCT_URL,
-  Reference,
   Reordered,
   REQUEST_PURCHASES,
   REQUISITION_URL,
@@ -43,7 +43,7 @@ import {
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
-    MatSelectModule,
+    ChoiceField,
     MatTableModule,
     PageHeader,
     RouterLink,
@@ -90,7 +90,10 @@ export class ReorderSuggestions implements OnInit {
     'quantity',
     'neededBy',
   ];
-  protected readonly warehouses = signal<readonly Reference[]>([]);
+  protected readonly warehouses = this.api.warehouses;
+  protected readonly warehouseChoice = new FormControl('', { nonNullable: true });
+  /** Shown until a warehouse is chosen; empty when there is none. */
+  protected readonly first = signal<Choice | null>(null);
   protected readonly suggestions = signal<Suggestions | undefined>(undefined);
   /** Products not to order this time. */
   protected readonly skipped = signal<ReadonlySet<string>>(new Set());
@@ -99,12 +102,13 @@ export class ReorderSuggestions implements OnInit {
   protected readonly chosen = computed(() =>
     (this.suggestions()?.items ?? []).filter((item) => !this.skipped().has(item.product.id)),
   );
-  private readonly shown = computed(() => this.warehouse() || this.warehouses()[0]?.id || '');
+  private readonly shown = computed(() => this.warehouse() || this.first()?.id || '');
 
   constructor() {
     effect(() => {
       const warehouse = this.shown();
       untracked(() => {
+        this.warehouseChoice.setValue(warehouse);
         this.made.set(undefined);
         if (warehouse) {
           void this.load(warehouse);
@@ -114,7 +118,9 @@ export class ReorderSuggestions implements OnInit {
   }
 
   ngOnInit(): void {
-    void this.state.run(async () => this.warehouses.set(await this.api.warehouseOptions()));
+    void this.state.run(async () =>
+      this.first.set((await this.api.warehouses.find('')).items[0] ?? null),
+    );
   }
 
   protected selected(): string {

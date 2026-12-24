@@ -121,6 +121,10 @@ public class ReportService {
             UUID productId) {
         period(from, to);
         UUID organization = caller.organizationId();
+        // Counting is cheap; working out every balance of a report that is refused anyway is not.
+        if (stock.countMovements(organization, from, to, warehouseId, productId, MOST + 1) > MOST) {
+            throw tooMany();
+        }
         List<StockMovementLine> lines = bounded(stock.movements(organization, from, to, warehouseId, productId, MOST + 1));
         Function<UUID, Optional<WarehouseSummary>> warehouse = cached(id -> warehouses.find(organization, id));
         BigDecimal in = BigDecimal.ZERO;
@@ -150,8 +154,13 @@ public class ReportService {
         UUID organization = caller.organizationId();
         List<SupplierSpend> spend = bounded(reports.spend(organization, from, to, supplierId, MOST + 1));
         SupplierLookup lookup = available(SUPPLIER, suppliers);
-        Function<UUID, Optional<SupplierSummary>> supplier = cached(
-                id -> lookup == null ? Optional.empty() : lookup.find(organization, id));
+        // One query for all the suppliers, not one per row.
+        Map<UUID, SupplierSummary> known = new HashMap<>();
+        if (lookup != null) {
+            lookup.findAll(organization, spend.stream().map(SupplierSpend::supplierId).toList())
+                    .forEach(summary -> known.put(summary.id(), summary));
+        }
+        Function<UUID, Optional<SupplierSummary>> supplier = id -> Optional.ofNullable(known.get(id));
         Map<String, BigDecimal> totals = new TreeMap<>();
         List<SpendRow> rows = new ArrayList<>(spend.size());
         for (SupplierSpend line : spend) {
@@ -299,10 +308,14 @@ public class ReportService {
 
     private static <T> List<T> bounded(List<T> rows) {
         if (rows.size() > MOST) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
-                    "The report has more than 50,000 rows. Narrow it down with the filters.");
+            throw tooMany();
         }
         return rows;
+    }
+
+    private static ResponseStatusException tooMany() {
+        return new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                "The report has more than 50,000 rows. Narrow it down with the filters.");
     }
 
     private static void period(LocalDate from, LocalDate to) {

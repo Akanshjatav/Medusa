@@ -1,5 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatPaginatorModule } from '@angular/material/paginator';
@@ -9,6 +10,7 @@ import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../core/ui/action-state';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { Icon } from '../../core/ui/icon';
 import { listParams, toDirection, toPage, toSort, toText } from '../../core/ui/list-query';
 import { PageHeader } from '../../core/ui/page-header';
@@ -21,7 +23,6 @@ import {
   ORDERS_URL,
   Page,
   ProcurementApi,
-  Reference,
 } from './procurement-api';
 import { ProcurementStatus, statusLabel } from './procurement-status';
 
@@ -33,6 +34,7 @@ import { ProcurementStatus, statusLabel } from './procurement-status';
     Icon,
     MatButtonModule,
     MatFormFieldModule,
+    ChoiceField,
     MatPaginatorModule,
     MatSelectModule,
     MatSortModule,
@@ -74,7 +76,9 @@ export class PurchaseOrders {
   protected readonly sortDirection = computed(() => this.direction() ?? 'desc');
   protected readonly columns = ['number', 'supplier', 'warehouse', 'expectedOn', 'total', 'status'];
   protected readonly orders = signal<Page<OrderListItem> | undefined>(undefined);
-  protected readonly suppliers = signal<readonly Reference[]>([]);
+  protected readonly suppliers = this.api.suppliers;
+  protected readonly supplierFilter = new FormControl('', { nonNullable: true });
+  protected readonly maySeeSuppliers = inject(AuthService).hasPermission('supplier.supplier.read');
   protected readonly state = new ActionState();
   protected readonly mayManage = inject(AuthService).hasPermission(MANAGE_ORDERS);
 
@@ -93,10 +97,8 @@ export class PurchaseOrders {
         () => void this.state.run(async () => this.orders.set(await this.api.orders(query))),
       );
     });
-    void this.api.supplierOptions().then(
-      (found) => this.suppliers.set(found),
-      () => undefined, // The list still works without the supplier filter.
-    );
+    // The filter follows the address, for the back button and shared links.
+    effect(() => this.supplierFilter.setValue(this.supplier()));
   }
 
   protected open(order: OrderListItem): void {

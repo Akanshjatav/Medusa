@@ -12,14 +12,16 @@
 </app-page-header>
 <section class="panel flush">
   <div class="toolbar">
-    <mat-form-field appearance="outline" class="filter" subscriptSizing="dynamic">
-      <mat-label>Warehouse</mat-label>
-      <mat-select [value]="selected()" (selectionChange)="show($event.value)">
-        @for (option of warehouses(); track option.id) {
-          <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    <app-choice-field
+      class="filter"
+      label="Warehouse"
+      noun="warehouse"
+      compact
+      [control]="warehouseChoice"
+      [source]="warehouses"
+      [known]="first()"
+      (picked)="$event && show($event.id)"
+    />
     @if (suggestions(); as suggestions) {
       <span
         >{{ suggestions.items.length }} of {{ suggestions.plans }}
@@ -133,7 +135,7 @@
     }
   } @else if (state.busy()) {
     <p class="empty">Loading…</p>
-  } @else if (!warehouses().length) {
+  } @else if (!first()) {
     <p class="empty">There are no active warehouses.</p>
   }
 </section>

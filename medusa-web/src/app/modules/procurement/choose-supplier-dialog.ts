@@ -1,11 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { ActionState } from '../../core/ui/action-state';
-import { Order, ProcurementApi, Reference } from './procurement-api';
+import { ChoiceField } from '../../core/ui/choice-field';
+import { Order, ProcurementApi } from './procurement-api';
 
 export interface ChooseSupplierData {
   readonly requisitionId: string;
@@ -14,19 +14,13 @@ export interface ChooseSupplierData {
 
 /** Makes a draft purchase order of an approved requisition. Closes with the order. */
 @Component({
-  imports: [
-    MatButtonModule,
-    MatDialogModule,
-    MatFormFieldModule,
-    MatSelectModule,
-    ReactiveFormsModule,
-  ],
+  imports: [ChoiceField, MatButtonModule, MatDialogModule, MatFormFieldModule, ReactiveFormsModule],
   selector: 'app-choose-supplier-dialog',
   styles: `
     p {
       margin: 0 0 1.25rem;
     }
-    mat-form-field {
+    app-choice-field {
       width: 100%;
       min-width: min(28rem, 80vw);
     }
@@ -38,15 +32,13 @@ export interface ChooseSupplierData {
         The order starts as a draft with the requisition's products. Add prices before submitting
         it.
       </p>
-      <mat-form-field appearance="outline">
-        <mat-label>Supplier</mat-label>
-        <mat-select [formControl]="supplier">
-          @for (option of suppliers(); track option.id) {
-            <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-          }
-        </mat-select>
-        <mat-error>Choose a supplier.</mat-error>
-      </mat-form-field>
+      <app-choice-field
+        label="Supplier"
+        noun="supplier"
+        required
+        [control]="supplier"
+        [source]="suppliers"
+      />
       <p class="error" role="alert">{{ state.error() }}</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -61,16 +53,12 @@ export class ChooseSupplierDialog {
   private readonly api = inject(ProcurementApi);
   private readonly dialog = inject<MatDialogRef<ChooseSupplierDialog, Order>>(MatDialogRef);
   protected readonly data = inject<ChooseSupplierData>(MAT_DIALOG_DATA);
-  protected readonly suppliers = signal<readonly Reference[]>([]);
+  protected readonly suppliers = this.api.suppliers;
   protected readonly state = new ActionState();
   protected readonly supplier = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required],
   });
-
-  constructor() {
-    void this.state.run(async () => this.suppliers.set(await this.api.supplierOptions()));
-  }
 
   protected async make(): Promise<void> {
     this.supplier.markAsTouched();

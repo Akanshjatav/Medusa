@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { createAppConfig } from '../../app.config';
 import { TokenStore } from '../../core/auth/token-store';
+import { choiceInput, pickChoice } from '../../core/ui/choice-field.testing';
 
 const API = 'https://api.example/api/v1';
 const PRODUCTS = '/inventory/products';
@@ -86,6 +87,7 @@ describe('the inventory module', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
   const request = (path: string) =>
     vi.waitFor(() => http.expectOne(`${API}${path}`), { timeout: 5000 });
+  const picker = { request, stable };
   const page = (items: unknown[]) => ({ items, page: 0, size: 20, totalItems: items.length });
   const sorted = (size: number) => `?page=0&size=${size}&sort=code&direction=asc`;
   const navigation = async () => (await request('/platform/navigation')).flush(ENTRIES);
@@ -219,9 +221,6 @@ describe('the inventory module', () => {
     link('New product')!.click();
     await navigation();
     await options();
-    (
-      await request('/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true')
-    ).flush(page([MAIN]));
     await published();
     const submit = await button('Create product');
     await stable();
@@ -234,7 +233,13 @@ describe('the inventory module', () => {
 
     await choose(select('baseUnitId'), 'PCS · Piece');
     await choose(select('categoryId'), 'TOOLS · Tools');
-    await choose(select('defaultWarehouseId'), 'MAIN · Main warehouse');
+    await pickChoice(
+      picker,
+      'Default warehouse',
+      '/warehouse/warehouses',
+      [MAIN],
+      'MAIN · Main warehouse',
+    );
     (await button('Add unit')).click();
     await stable();
     expect(text()).toContain('PCS in one');
@@ -278,16 +283,13 @@ describe('the inventory module', () => {
     link('Edit')!.click();
     await navigation();
     await options();
-    (
-      await request('/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true')
-    ).flush(page([]));
     (await request(`${PRODUCTS}/p1`)).flush({ ...HAMMER, defaultWarehouse: closed });
     await published();
     const save = await button('Save changes');
     await stable();
     expect((input('app-product-form', 'code') as HTMLInputElement).disabled).toBe(true);
     expect(select('baseUnitId').getAttribute('aria-disabled')).toBe('true');
-    expect(text()).toContain('MAIN · Main warehouse (inactive)');
+    expect(choiceInput('Default warehouse').value).toBe('MAIN · Main warehouse');
     expect(document.querySelector<HTMLInputElement>('.unit-row input')!.value).toBe('12');
 
     type(input('app-product-form', 'name'), 'Claw hammer');
@@ -335,14 +337,11 @@ describe('the inventory module', () => {
     link('New product')!.click();
     await navigation();
     await options([], []);
-    (
-      await request('/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true')
-    ).flush({ code: 'ACCESS_DENIED' }, { status: 403, statusText: 'Forbidden' });
     await published();
     await vi.waitFor(() =>
       expect(text()).toContain('You may not view warehouses, so none can be chosen here.'),
     );
-    expect(link('Create a unit of measure')).toBeDefined();
+    await vi.waitFor(() => expect(link('Create a unit of measure')).toBeDefined());
   });
 
   it('creates a unit whose decimal places cannot change afterwards', async () => {
@@ -466,9 +465,6 @@ describe('the inventory module', () => {
     link('Edit')!.click();
     await navigation();
     await options();
-    (
-      await request('/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true')
-    ).flush(page([MAIN]));
     (await request(`${PRODUCTS}/p1`)).flush(blue);
     await published(fields);
     const save = await button('Save changes');

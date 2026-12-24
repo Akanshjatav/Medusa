@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '../../core/config/app-config';
+import { listSource } from '../../core/ui/choice-field';
 import { Direction } from '../../core/ui/list-query';
 import { Page } from './sales-api';
 
@@ -240,8 +241,6 @@ export interface MovementQuery extends ListQuery<MovementSort> {
 
 export type OrderAction = 'confirm' | 'reserve' | 'cancel' | 'close';
 
-const OPTIONS = { page: 0, size: 100, sort: 'code', direction: 'asc', active: true } as const;
-
 const PATHS: Record<MovementKind, string> = { dispatch: 'dispatches', return: 'returns' };
 
 /** Sales orders, dispatches and customer returns of the logged-in user's organization. */
@@ -314,23 +313,11 @@ export class SalesOrderApi {
     return firstValueFrom(this.http.get<Availability[]>(`${this.url}/availability`, { params }));
   }
 
-  /** Active customers by code. */
-  async customerOptions(): Promise<readonly Reference[]> {
-    const page = await firstValueFrom(
-      this.http.get<Page<Reference>>(`${this.url}/customers`, { params: OPTIONS }),
-    );
-    return page.items;
-  }
+  /** Customers to pick from. */
+  readonly customers = listSource(this.http, `${this.url}/customers`);
 
-  /** Active warehouses by code; needs Warehouse's read permission. */
-  async warehouseOptions(): Promise<readonly Reference[]> {
-    const page = await firstValueFrom(
-      this.http.get<Page<Reference>>(`${this.base}/api/v1/warehouse/warehouses`, {
-        params: OPTIONS,
-      }),
-    );
-    return page.items;
-  }
+  /** Warehouses to pick from; needs Warehouse's read permission. */
+  readonly warehouses = listSource(this.http, `${this.base}/api/v1/warehouse/warehouses`);
 
   /** Active products of Inventory whose code or name contains the text. */
   findProducts(search: string): Promise<Page<ProductChoice>> {

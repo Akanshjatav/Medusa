@@ -1,12 +1,14 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { PageHeader } from '../../core/ui/page-header';
 import { ReportPage } from './report-page';
-import { money, Option, ReportsApi, StockReport } from './reports-api';
+import { money, ReportsApi, StockReport } from './reports-api';
 
 /** Stock on hand now, per product and warehouse, valued at the average price paid. */
 @Component({
@@ -14,6 +16,7 @@ import { money, Option, ReportsApi, StockReport } from './reports-api';
     DecimalPipe,
     MatButtonModule,
     MatFormFieldModule,
+    ChoiceField,
     MatSelectModule,
     MatTableModule,
     PageHeader,
@@ -33,24 +36,22 @@ import { money, Option, ReportsApi, StockReport } from './reports-api';
     </app-page-header>
     <section class="panel flush">
       <div class="toolbar filters">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Warehouse</mat-label>
-          <mat-select value="" (selectionChange)="page.set({ warehouseId: $event.value })">
-            <mat-option value="">All warehouses</mat-option>
-            @for (option of warehouses(); track option.id) {
-              <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Product</mat-label>
-          <mat-select value="" (selectionChange)="page.set({ productId: $event.value })">
-            <mat-option value="">All products</mat-option>
-            @for (option of products(); track option.id) {
-              <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-choice-field
+          label="Warehouse"
+          noun="warehouse"
+          filter
+          [control]="filters.warehouseId"
+          [source]="sources.warehouses"
+          (picked)="page.set({ warehouseId: $event?.id ?? '' })"
+        />
+        <app-choice-field
+          label="Product"
+          noun="product"
+          filter
+          [control]="filters.productId"
+          [source]="sources.products"
+          (picked)="page.set({ productId: $event?.id ?? '' })"
+        />
       </div>
       <p class="error" role="alert">{{ page.state.error() || page.downloading.error() }}</p>
       @if (page.report(); as report) {
@@ -141,18 +142,20 @@ import { money, Option, ReportsApi, StockReport } from './reports-api';
 export class StockReportPage implements OnInit {
   private readonly api = inject(ReportsApi);
 
+  protected readonly sources = this.api.sources;
+  protected readonly filters = {
+    warehouseId: new FormControl('', { nonNullable: true }),
+    productId: new FormControl('', { nonNullable: true }),
+  };
+
   protected readonly page = new ReportPage<StockReport>(
     (query) => this.api.stock(query),
     (query) => this.api.csv('stock', query),
   );
-  protected readonly warehouses = signal<readonly Option[]>([]);
-  protected readonly products = signal<readonly Option[]>([]);
   protected readonly money = money;
 
   ngOnInit(): void {
     void this.page.refresh();
-    void this.api.options('warehouses').then((options) => this.warehouses.set(options));
-    void this.api.options('products').then((options) => this.products.set(options));
   }
 
   protected columns(report: StockReport): string[] {

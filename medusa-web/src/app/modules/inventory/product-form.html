@@ -51,22 +51,18 @@
         }
       </mat-select>
     </mat-form-field>
-    <mat-form-field appearance="outline">
-      <mat-label>Default warehouse</mat-label>
-      <mat-select formControlName="defaultWarehouseId">
-        <mat-option value="">None</mat-option>
-        @for (warehouse of warehouses() ?? []; track warehouse.id) {
-          <mat-option [value]="warehouse.id">
-            {{ warehouse.code }} · {{ warehouse.name }}{{ warehouse.active ? '' : ' (inactive)' }}
-          </mat-option>
-        }
-      </mat-select>
-      @if (warehouses() === undefined) {
-        <mat-hint>You may not view warehouses, so none can be chosen here.</mat-hint>
-      } @else {
-        <mat-hint>Only active warehouses can be chosen.</mat-hint>
-      }
-    </mat-form-field>
+    <app-choice-field
+      label="Default warehouse"
+      noun="warehouse"
+      [hint]="
+        mayReadWarehouses
+          ? 'Optional. Only active warehouses can be chosen; empty the field for none.'
+          : 'You may not view warehouses, so none can be chosen here.'
+      "
+      [control]="form.controls.defaultWarehouseId"
+      [source]="warehouses"
+      [known]="editing()?.defaultWarehouse ?? null"
+    />
     <mat-form-field appearance="outline">
       <mat-label>Description</mat-label>
       <textarea matInput formControlName="description" rows="4"></textarea>

@@ -1,14 +1,16 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { PageHeader } from '../../core/ui/page-header';
 import { ReportPage } from './report-page';
-import { Option, ReportsApi, SalesReport, thisMonth } from './reports-api';
+import { ReportsApi, SalesReport, thisMonth } from './reports-api';
 
 /** Quantities ordered, dispatched and returned over a period, by customer or by product. */
 @Component({
@@ -18,6 +20,7 @@ import { Option, ReportsApi, SalesReport, thisMonth } from './reports-api';
     MatButtonToggleModule,
     MatFormFieldModule,
     MatInputModule,
+    ChoiceField,
     MatSelectModule,
     MatTableModule,
     PageHeader,
@@ -58,24 +61,22 @@ import { Option, ReportsApi, SalesReport, thisMonth } from './reports-api';
           <mat-label>To</mat-label>
           <input matInput type="date" [value]="page.query()['to']" (change)="date('to', $event)" />
         </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Customer</mat-label>
-          <mat-select value="" (selectionChange)="page.set({ customerId: $event.value })">
-            <mat-option value="">All customers</mat-option>
-            @for (option of customers(); track option.id) {
-              <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Product</mat-label>
-          <mat-select value="" (selectionChange)="page.set({ productId: $event.value })">
-            <mat-option value="">All products</mat-option>
-            @for (option of products(); track option.id) {
-              <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-choice-field
+          label="Customer"
+          noun="customer"
+          filter
+          [control]="filters.customerId"
+          [source]="sources.customers"
+          (picked)="page.set({ customerId: $event?.id ?? '' })"
+        />
+        <app-choice-field
+          label="Product"
+          noun="product"
+          filter
+          [control]="filters.productId"
+          [source]="sources.products"
+          (picked)="page.set({ productId: $event?.id ?? '' })"
+        />
       </div>
       <p class="error" role="alert">{{ page.state.error() || page.downloading.error() }}</p>
       @if (page.report(); as report) {
@@ -142,18 +143,20 @@ import { Option, ReportsApi, SalesReport, thisMonth } from './reports-api';
 export class SalesReportPage implements OnInit {
   private readonly api = inject(ReportsApi);
 
+  protected readonly sources = this.api.sources;
+  protected readonly filters = {
+    customerId: new FormControl('', { nonNullable: true }),
+    productId: new FormControl('', { nonNullable: true }),
+  };
+
   protected readonly page = new ReportPage<SalesReport>(
     (query) => this.api.sales(query),
     (query) => this.api.csv('sales', query),
     { ...thisMonth(), by: 'CUSTOMER' },
   );
-  protected readonly customers = signal<readonly Option[]>([]);
-  protected readonly products = signal<readonly Option[]>([]);
 
   ngOnInit(): void {
     void this.page.refresh();
-    void this.api.options('customers').then((options) => this.customers.set(options));
-    void this.api.options('products').then((options) => this.products.set(options));
   }
 
   protected columns(report: SalesReport): string[] {

@@ -1,13 +1,15 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { PageHeader } from '../../core/ui/page-header';
 import { ReportPage } from './report-page';
-import { MovementReport, Option, ReportsApi, thisMonth } from './reports-api';
+import { MovementReport, ReportsApi, thisMonth } from './reports-api';
 
 /** Posted stock movements over a period, with the balance after each. */
 @Component({
@@ -17,6 +19,7 @@ import { MovementReport, Option, ReportsApi, thisMonth } from './reports-api';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    ChoiceField,
     MatSelectModule,
     MatTableModule,
     PageHeader,
@@ -49,24 +52,22 @@ import { MovementReport, Option, ReportsApi, thisMonth } from './reports-api';
           <mat-label>To</mat-label>
           <input matInput type="date" [value]="page.query()['to']" (change)="date('to', $event)" />
         </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Warehouse</mat-label>
-          <mat-select value="" (selectionChange)="page.set({ warehouseId: $event.value })">
-            <mat-option value="">All warehouses</mat-option>
-            @for (option of warehouses(); track option.id) {
-              <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Product</mat-label>
-          <mat-select value="" (selectionChange)="page.set({ productId: $event.value })">
-            <mat-option value="">All products</mat-option>
-            @for (option of products(); track option.id) {
-              <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-choice-field
+          label="Warehouse"
+          noun="warehouse"
+          filter
+          [control]="filters.warehouseId"
+          [source]="sources.warehouses"
+          (picked)="page.set({ warehouseId: $event?.id ?? '' })"
+        />
+        <app-choice-field
+          label="Product"
+          noun="product"
+          filter
+          [control]="filters.productId"
+          [source]="sources.products"
+          (picked)="page.set({ productId: $event?.id ?? '' })"
+        />
       </div>
       <p class="error" role="alert">{{ page.state.error() || page.downloading.error() }}</p>
       @if (page.report(); as report) {
@@ -143,19 +144,21 @@ import { MovementReport, Option, ReportsApi, thisMonth } from './reports-api';
 export class MovementsReportPage implements OnInit {
   private readonly api = inject(ReportsApi);
 
+  protected readonly sources = this.api.sources;
+  protected readonly filters = {
+    warehouseId: new FormControl('', { nonNullable: true }),
+    productId: new FormControl('', { nonNullable: true }),
+  };
+
   protected readonly page = new ReportPage<MovementReport>(
     (query) => this.api.movements(query),
     (query) => this.api.csv('movements', query),
     thisMonth(),
   );
   protected readonly columns = ['date', 'kind', 'product', 'warehouse', 'quantity', 'balance'];
-  protected readonly warehouses = signal<readonly Option[]>([]);
-  protected readonly products = signal<readonly Option[]>([]);
 
   ngOnInit(): void {
     void this.page.refresh();
-    void this.api.options('warehouses').then((options) => this.warehouses.set(options));
-    void this.api.options('products').then((options) => this.products.set(options));
   }
 
   protected date(key: 'from' | 'to', event: Event): void {

@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { createAppConfig } from '../../app.config';
 import { TokenStore } from '../../core/auth/token-store';
+import { choiceInput, choiceSearch, pickChoice } from '../../core/ui/choice-field.testing';
 
 const API = 'https://api.example/api/v1';
 const INSPECTIONS = '/quality/inspections';
@@ -119,6 +120,7 @@ describe('the quality module', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
   const request = (path: string) =>
     vi.waitFor(() => http.expectOne(`${API}${path}`), { timeout: 5000 });
+  const picker = { request, stable };
   const page = (items: unknown[]) => ({ items, page: 0, size: 20, totalItems: items.length });
   const navigation = async () => (await request('/platform/navigation')).flush(ENTRIES);
 
@@ -280,6 +282,52 @@ describe('the quality module', () => {
     change.flush({ ...rule, inspectOnReceipt: false });
     (await request('/quality/product-rules?page=0&size=20')).flush(page([]));
     await vi.waitFor(() => expect(text()).toContain('No product is inspected on receipt.'));
+  });
+
+  it('blocks stock in the warehouses chosen one by one for a new recall', async () => {
+    const south = { id: 'w2', code: 'SOUTH', name: 'South depot', active: true };
+    await login([READ, RECALL]);
+    await go('/apps/quality/recalls/new');
+    (await request(choiceSearch('/warehouse/warehouses'))).flush(page([MAIN, south]));
+    const label = 'Add a warehouse to block stock in';
+    await pickChoice(
+      picker,
+      label,
+      '/warehouse/warehouses',
+      [MAIN, south],
+      'MAIN · Main warehouse',
+    );
+    await vi.waitFor(() => expect(choiceInput(label).value).toBe(''));
+    // The same search shows again without asking the server.
+    const input = choiceInput(label);
+    input.dispatchEvent(new Event('focus'));
+    input.dispatchEvent(new Event('focusin'));
+    await stable();
+    const option = await vi.waitFor(() => {
+      const found = Array.from(document.querySelectorAll<HTMLElement>('mat-option')).find(
+        (candidate) => candidate.textContent.trim() === 'SOUTH · South depot',
+      );
+      expect(found).toBeDefined();
+      return found!;
+    });
+    option.click();
+    await stable();
+    input.dispatchEvent(new Event('blur'));
+    const chosen = () =>
+      Array.from(document.querySelectorAll('.chosen li'), (item) =>
+        item.textContent.replace(/\s+/g, ' ').trim(),
+      );
+    await vi.waitFor(() =>
+      expect(chosen()).toEqual(['MAIN · Main warehouse', 'SOUTH · South depot']),
+    );
+
+    (await button('Remove MAIN')).click();
+    await stable();
+    expect(chosen()).toEqual(['SOUTH · South depot']);
+    (await button('Remove SOUTH')).click();
+    (await button('Open recall')).click();
+    await vi.waitFor(() => expect(text()).toContain('Choose at least one warehouse.'));
+    http.expectNone(`${API}${RECALLS}`);
   });
 
   it('shows who received a recalled product, and scraps its stock with a reason', async () => {

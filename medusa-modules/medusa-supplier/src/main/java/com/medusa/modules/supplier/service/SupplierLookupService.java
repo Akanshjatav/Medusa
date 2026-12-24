@@ -8,10 +8,13 @@ import com.medusa.modules.supplier.entity.Supplier;
 import com.medusa.modules.supplier.entity.SupplierProduct;
 import com.medusa.modules.supplier.repository.SupplierProductRepository;
 import com.medusa.modules.supplier.repository.SupplierRepository;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -37,6 +40,16 @@ public class SupplierLookupService implements SupplierLookup {
             return Optional.empty();
         }
         return suppliers.findByIdAndOrganizationId(supplierId, organizationId).map(Supplier::summary);
+    }
+
+    @Override
+    public List<SupplierSummary> findAll(UUID organizationId, Collection<UUID> supplierIds) {
+        Set<UUID> ids = new HashSet<>(supplierIds);
+        ids.remove(null);
+        if (organizationId == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return suppliers.findByOrganizationIdAndIdIn(organizationId, ids).stream().map(Supplier::summary).toList();
     }
 
     @Override

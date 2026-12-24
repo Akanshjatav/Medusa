@@ -79,4 +79,25 @@ class InventoryStockReports implements StockReports {
                 .query(StockMovementLine.class)
                 .list();
     }
+
+    @Override
+    public int countMovements(UUID organizationId, LocalDate from, LocalDate to, UUID warehouseId, UUID productId,
+            int atMost) {
+        return jdbc.sql("""
+                select count(*) from (
+                    select 1 from inventory_stock_movements m
+                    where m.organization_id = :organization and m.posting_date between :from and :to
+                      and (cast(:warehouse as uuid) is null or m.warehouse_id = :warehouse)
+                      and (cast(:product as uuid) is null or m.product_id = :product)
+                    limit :atMost
+                ) counted""")
+                .param("organization", organizationId)
+                .param("from", from)
+                .param("to", to)
+                .param("warehouse", warehouseId)
+                .param("product", productId)
+                .param("atMost", atMost)
+                .query(Integer.class)
+                .single();
+    }
 }

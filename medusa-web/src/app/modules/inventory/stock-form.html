@@ -4,20 +4,14 @@
     <p class="muted">You do not have permission to do this.</p>
   } @else {
     <form class="form-page" [formGroup]="form" (ngSubmit)="submit(false)" novalidate>
-      <mat-form-field appearance="outline">
-        <mat-label>Warehouse</mat-label>
-        <mat-select formControlName="warehouseId">
-          @for (warehouse of warehouses() ?? []; track warehouse.id) {
-            <mat-option [value]="warehouse.id"
-              >{{ warehouse.code }} · {{ warehouse.name }}</mat-option
-            >
-          }
-        </mat-select>
-        @if (warehouses() === undefined) {
-          <mat-hint>You may not view warehouses, so none can be chosen here.</mat-hint>
-        }
-        <mat-error>Choose a warehouse.</mat-error>
-      </mat-form-field>
+      <app-choice-field
+        label="Warehouse"
+        noun="warehouse"
+        required
+        [hint]="mayReadWarehouses ? '' : 'You may not view warehouses, so none can be chosen here.'"
+        [control]="form.controls.warehouseId"
+        [source]="warehouses"
+      />
       <mat-form-field appearance="outline">
         <mat-label>Reference</mat-label>
         <input matInput formControlName="reference" autocomplete="off" />

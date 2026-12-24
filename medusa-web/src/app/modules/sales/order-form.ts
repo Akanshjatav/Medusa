@@ -24,6 +24,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../core/ui/action-state';
+import { Choice, ChoiceField } from '../../core/ui/choice-field';
 import { Icon } from '../../core/ui/icon';
 import { PageHeader } from '../../core/ui/page-header';
 import {
@@ -65,6 +66,7 @@ interface Line {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    ChoiceField,
     MatSelectModule,
     PageHeader,
     ReactiveFormsModule,
@@ -136,9 +138,11 @@ export class SalesOrderForm {
     this.id() ? `Edit ${this.editing()?.number ?? 'sales order'}` : 'New sales order',
   );
   protected readonly crumbs = [{ label: 'Sales orders', url: ORDERS_URL }];
-  protected readonly customers = signal<readonly Reference[]>([]);
+  protected readonly customers = this.api.customers;
   protected readonly addresses = signal<readonly Address[]>([]);
-  protected readonly warehouses = signal<readonly Reference[]>([]);
+  protected readonly warehouses = this.api.warehouses;
+  /** Chosen at once for a new order when there is no other. */
+  protected readonly onlyWarehouse = signal<Choice | null>(null);
   protected readonly state = new ActionState();
   protected readonly lines = signal<readonly Line[]>([]);
   protected readonly form = this.builder.group({
@@ -249,17 +253,16 @@ export class SalesOrderForm {
       this.addLine();
     }
     await this.state.run(async () => {
-      const [customers, warehouses, existing] = await Promise.all([
-        this.api.customerOptions(),
-        this.api.warehouseOptions(),
-        id ? this.api.order(id) : Promise.resolve(undefined),
-      ]);
-      this.customers.set(customers);
-      this.warehouses.set(warehouses);
+      const existing = id ? await this.api.order(id) : undefined;
       if (existing) {
         await this.fill(existing);
-      } else if (warehouses.length === 1) {
-        this.form.controls.warehouseId.setValue(warehouses[0].id);
+      } else {
+        // With only one warehouse there is nothing to choose.
+        const warehouses = await this.api.warehouses.find('');
+        if (warehouses.totalItems === 1 && !this.form.controls.warehouseId.value) {
+          this.onlyWarehouse.set(warehouses.items[0]);
+          this.form.controls.warehouseId.setValue(warehouses.items[0].id);
+        }
       }
     });
   }

@@ -29,8 +29,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Proves that events are delivered once after their transaction commits, retried after failures and
- * marked stuck at last (decision 58). Skipped when Docker is not available.
+ * Proves that events are delivered once after their transaction commits, retried after failures,
+ * also after the application stopped, and marked stuck at last (decision 58). Skipped when Docker is not available.
  */
 @Testcontainers(disabledWithoutDocker = true)
 class EventOutboxIT {
@@ -133,6 +133,30 @@ class EventOutboxIT {
             assertProblem(get(app, DELIVERIES, sam), 403, "ACCESS_DENIED");
             assertProblem(call(app, "POST", DELIVERIES + "/" + deliveryId + "/retry", sam, null), 403,
                     "ACCESS_DENIED");
+        }
+    }
+
+    @Test
+    void aDeliveryLeftOpenWhenTheApplicationStopsIsMadeOnceAfterItStartsAgain() throws Exception {
+        UUID waiting;
+        try (ConfigurableApplicationContext app = TestInstance.startDevelopment(POSTGRES, "acme",
+                CatalogWithReceiver.class)) {
+            call(app, "POST", "/api/v1/platform/modules/test-catalog/activate", token(app), null);
+            CatalogWithReceiver.FAILURES.set(1);
+            waiting = publish(app, organization(app), "across-a-stop");
+            assertThat(delivery(app, waiting)).isEqualTo("PENDING 1 The receiver is down");
+        }
+
+        try (ConfigurableApplicationContext app = TestInstance.startDevelopment(POSTGRES, "acme",
+                CatalogWithReceiver.class)) {
+            app.getBean(EventDispatcher.class).deliverDue();
+            app.getBean(EventDispatcher.class).deliverDue();
+            assertThat(delivery(app, waiting)).isEqualTo("DELIVERED 2 null");
+            assertThat(CatalogWithReceiver.RECEIVED).containsExactly(waiting);
+            assertThat(received(app, "across-a-stop")).containsExactly("attempt 2");
+            // Both tests share the database; the other one starts with the module off.
+            assertThat(call(app, "POST", "/api/v1/platform/modules/test-catalog/deactivate", token(app), null)
+                    .statusCode()).isEqualTo(200);
         }
     }
 

@@ -15,6 +15,11 @@ medusa:
   # Webhook secrets are stored encrypted with it; at least 32 characters. Without it, webhooks are off.
   webhooks:
     key: ${MEDUSA_WEBHOOK_KEY:}
+  # The largest request body the API reads, checked before anyone signs in. A configuration
+  # package to preview or import may be larger.
+  http:
+    max-body: ${MEDUSA_HTTP_MAX_BODY:1MB}
+    max-import: ${MEDUSA_HTTP_MAX_IMPORT:10MB}
 
 spring:
   application:
@@ -27,6 +32,10 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      # Related rows of many records, such as each product's units, load in a few queries
+      # instead of one per record.
+      hibernate.default_batch_fetch_size: 100
   # MigrationOrchestrator runs Flyway. Keep Spring Boot's own run off even if its starter is added.
   flyway:
     enabled: false

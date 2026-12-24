@@ -22,4 +22,11 @@ public interface StockReports {
      */
     List<StockMovementLine> movements(UUID organizationId, LocalDate from, LocalDate to, UUID warehouseId,
             UUID productId, int limit);
+
+    /**
+     * How many movements {@link #movements} would list, counting no further than {@code atMost}.
+     * Far cheaper than the list, which works out every balance, so too large a report is refused at once.
+     */
+    int countMovements(UUID organizationId, LocalDate from, LocalDate to, UUID warehouseId, UUID productId,
+            int atMost);
 }

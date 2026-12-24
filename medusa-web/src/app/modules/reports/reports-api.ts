@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '../../core/config/app-config';
+import { listSource } from '../../core/ui/choice-field';
 
 /** The permissions of ReportsModule in the backend. */
 export const STOCK_REPORTS = 'reports.stock.read';
@@ -116,8 +117,6 @@ export interface CsvFile {
   readonly content: string;
 }
 
-const OPTIONS = { page: 0, size: 100, sort: 'code', direction: 'asc', active: true } as const;
-
 @Injectable({ providedIn: 'root' })
 export class ReportsApi {
   private readonly http = inject(HttpClient);
@@ -154,21 +153,13 @@ export class ReportsApi {
     return { name, content: response.body ?? '' };
   }
 
-  /** The first 100 by code; empty without the permission to read them. */
-  options(kind: 'warehouses' | 'products' | 'suppliers' | 'customers'): Promise<readonly Option[]> {
-    const path = {
-      warehouses: 'warehouse/warehouses',
-      products: 'inventory/products',
-      suppliers: 'supplier/suppliers',
-      customers: 'sales/customers',
-    }[kind];
-    return firstValueFrom(
-      this.http.get<{ items: Option[] }>(`${this.base}/api/v1/${path}`, { params: OPTIONS }),
-    ).then(
-      (page) => page.items,
-      () => [],
-    );
-  }
+  /** What the filters pick from; each needs the read permission of its module. */
+  readonly sources = {
+    warehouses: listSource(this.http, `${this.base}/api/v1/warehouse/warehouses`),
+    products: listSource(this.http, `${this.base}/api/v1/inventory/products`),
+    suppliers: listSource(this.http, `${this.base}/api/v1/supplier/suppliers`),
+    customers: listSource(this.http, `${this.base}/api/v1/sales/customers`),
+  } as const;
 
   private get<T>(report: string, query: ReportQuery): Promise<T> {
     return firstValueFrom(this.http.get<T>(`${this.url}/${report}`, { params: params(query) }));

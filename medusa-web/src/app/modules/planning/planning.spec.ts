@@ -5,11 +5,11 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { createAppConfig } from '../../app.config';
 import { TokenStore } from '../../core/auth/token-store';
+import { choiceSearch } from '../../core/ui/choice-field.testing';
 
 const API = 'https://api.example/api/v1';
 const MAIN = { id: 'w1', code: 'MAIN', name: 'Main warehouse', active: true };
-const WAREHOUSE_OPTIONS =
-  '/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true';
+const WAREHOUSE_OPTIONS = choiceSearch('/warehouse/warehouses');
 const HAMMER = { id: 'p1', code: 'HAM', name: 'Hammer', active: true };
 const SAW = { id: 'p2', code: 'SAW', name: 'Saw', active: true };
 const PCS = { id: 'u1', code: 'PCS', name: 'Piece' };

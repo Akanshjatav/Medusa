@@ -25,6 +25,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../core/ui/action-state';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { Icon } from '../../core/ui/icon';
 import { PageHeader } from '../../core/ui/page-header';
 import {
@@ -78,6 +79,7 @@ const TEXTS: Record<PurchaseKind, { name: string; url: string; crumb: string }> 
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    ChoiceField,
     MatSelectModule,
     PageHeader,
     ProductField,
@@ -153,14 +155,18 @@ export class PurchaseForm {
     this.auth.hasPermission(this.ordering() ? MANAGE_ORDERS : REQUEST_PURCHASES),
   );
   protected readonly editing = signal<Requisition | Order | undefined>(undefined);
+  protected readonly supplierKnown = computed(() => {
+    const editing = this.editing();
+    return editing && 'supplier' in editing ? editing.supplier : null;
+  });
   protected readonly title = computed(() =>
     this.id() ? `Edit ${this.editing()?.number ?? this.texts().name}` : `New ${this.texts().name}`,
   );
   protected readonly crumbs = computed(() => [
     { label: this.texts().crumb, url: this.texts().url },
   ]);
-  protected readonly suppliers = signal<readonly Reference[]>([]);
-  protected readonly warehouses = signal<readonly Reference[]>([]);
+  protected readonly suppliers = this.api.suppliers;
+  protected readonly warehouses = this.api.warehouses;
   protected readonly state = new ActionState();
   protected readonly lines = signal<readonly Line[]>([]);
   protected readonly form = this.builder.group({
@@ -292,17 +298,11 @@ export class PurchaseForm {
       this.addLine();
     }
     await this.state.run(async () => {
-      const [warehouses, suppliers, existing] = await Promise.all([
-        this.api.warehouseOptions(),
-        ordering ? this.api.supplierOptions() : Promise.resolve([]),
-        id
-          ? ordering
-            ? this.api.order(id)
-            : this.api.requisition(id)
-          : Promise.resolve(undefined),
-      ]);
-      this.warehouses.set(warehouses);
-      this.suppliers.set(suppliers);
+      const existing = id
+        ? ordering
+          ? await this.api.order(id)
+          : await this.api.requisition(id)
+        : undefined;
       if (existing) {
         this.fill(existing);
       }

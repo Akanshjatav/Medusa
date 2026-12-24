@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
@@ -82,6 +83,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail body = describe(status, "VALIDATION_FAILED", "The request has invalid fields.");
         body.setProperty("errors", errors);
         return ResponseEntity.status(status).body(body);
+    }
+
+    /** Unreadable bodies, among them one that grew past its size limit while it was read. */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException exception,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof RequestTooLargeException tooLarge) {
+                return problem(HttpStatus.CONTENT_TOO_LARGE, "REQUEST_TOO_LARGE",
+                        "The request is larger than " + (tooLarge.limit() / 1024) + " KB.");
+            }
+        }
+        return super.handleHttpMessageNotReadable(exception, headers, status, request);
     }
 
     /** Framework errors, such as malformed JSON or an unknown path: the code is the HTTP status name. */

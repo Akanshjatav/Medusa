@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '../../core/config/app-config';
+import { listSource } from '../../core/ui/choice-field';
 import { Direction } from '../../core/ui/list-query';
 
 // The permissions of ProcurementModule in the backend.
@@ -291,8 +292,6 @@ export interface ProductUnits {
 export type RequisitionAction = 'submit' | 'approve' | 'reject' | 'reopen' | 'cancel';
 export type OrderAction = RequisitionAction | 'order' | 'close';
 
-const OPTIONS = { page: 0, size: 100, sort: 'code', direction: 'asc', active: true } as const;
-
 /** Requisitions, purchase orders and goods receipts of the logged-in user's organization. */
 @Injectable({ providedIn: 'root' })
 export class ProcurementApi {
@@ -384,23 +383,11 @@ export class ProcurementApi {
     );
   }
 
-  /** Active suppliers by code, for choice lists; needs Supplier's read permission. */
-  async supplierOptions(): Promise<readonly Reference[]> {
-    const page = await firstValueFrom(
-      this.http.get<Page<Reference>>(`${this.base}/api/v1/supplier/suppliers`, { params: OPTIONS }),
-    );
-    return page.items;
-  }
+  /** Suppliers to pick from; needs Supplier's read permission. */
+  readonly suppliers = listSource(this.http, `${this.base}/api/v1/supplier/suppliers`);
 
-  /** Active warehouses by code; needs Warehouse's read permission. */
-  async warehouseOptions(): Promise<readonly Reference[]> {
-    const page = await firstValueFrom(
-      this.http.get<Page<Reference>>(`${this.base}/api/v1/warehouse/warehouses`, {
-        params: OPTIONS,
-      }),
-    );
-    return page.items;
-  }
+  /** Warehouses to pick from; needs Warehouse's read permission. */
+  readonly warehouses = listSource(this.http, `${this.base}/api/v1/warehouse/warehouses`);
 
   /** Active products of Inventory whose code or name contains the text. */
   findProducts(search: string): Promise<Page<ProductChoice>> {

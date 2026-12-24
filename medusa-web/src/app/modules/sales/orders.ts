@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatPaginatorModule } from '@angular/material/paginator';
@@ -9,6 +10,7 @@ import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../core/ui/action-state';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { Icon } from '../../core/ui/icon';
 import { listParams, toDirection, toPage, toSort, toText } from '../../core/ui/list-query';
 import { PageHeader } from '../../core/ui/page-header';
@@ -19,7 +21,6 @@ import {
   ORDER_STATUSES,
   OrderListItem,
   ORDERS_URL,
-  Reference,
   SalesOrderApi,
 } from './order-api';
 import { Page } from './sales-api';
@@ -32,6 +33,7 @@ import { SalesStatus, statusLabel } from './sales-status';
     Icon,
     MatButtonModule,
     MatFormFieldModule,
+    ChoiceField,
     MatPaginatorModule,
     MatSelectModule,
     MatSortModule,
@@ -77,7 +79,8 @@ export class SalesOrders {
     'stock',
   ];
   protected readonly orders = signal<Page<OrderListItem> | undefined>(undefined);
-  protected readonly customers = signal<readonly Reference[]>([]);
+  protected readonly customers = this.api.customers;
+  protected readonly customerFilter = new FormControl('', { nonNullable: true });
   protected readonly state = new ActionState();
   protected readonly mayManage = inject(AuthService).hasPermission(MANAGE_ORDERS);
 
@@ -96,10 +99,8 @@ export class SalesOrders {
         () => void this.state.run(async () => this.orders.set(await this.api.orders(query))),
       );
     });
-    void this.api.customerOptions().then(
-      (found) => this.customers.set(found),
-      () => undefined, // The list still works without the customer filter.
-    );
+    // The filter follows the address, for the back button and shared links.
+    effect(() => this.customerFilter.setValue(this.customer()));
   }
 
   /** Only orders that hold stock can be short. */

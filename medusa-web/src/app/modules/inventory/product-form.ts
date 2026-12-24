@@ -11,8 +11,10 @@ import {
   customFieldGroup,
   customValues,
 } from '../../core/metadata/custom-field-inputs';
+import { AuthService } from '../../core/auth/auth.service';
 import { CustomFieldApi, CustomFieldDefinition } from '../../core/metadata/custom-fields';
 import { ActionState } from '../../core/ui/action-state';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { Icon } from '../../core/ui/icon';
 import { Crumb, PageHeader } from '../../core/ui/page-header';
 import {
@@ -23,7 +25,6 @@ import {
   PRODUCTS_URL,
   Unit,
   UNITS_URL,
-  WarehouseReference,
 } from './inventory-api';
 
 /** Up to 15 digits and 4 decimals, greater than zero; the backend checks it against the base unit. */
@@ -42,6 +43,7 @@ const FACTOR = /^\s*(?!0*(\.0*)?\s*$)\d{1,15}(\.\d{1,4})?\s*$/;
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    ChoiceField,
     MatSelectModule,
     PageHeader,
     ReactiveFormsModule,
@@ -94,8 +96,10 @@ export class ProductForm {
   protected readonly editing = signal<Product | undefined>(undefined);
   protected readonly units = signal<readonly Unit[] | undefined>(undefined);
   protected readonly categories = signal<readonly Category[]>([]);
-  /** Undefined when the user may not read warehouses. */
-  protected readonly warehouses = signal<readonly WarehouseReference[] | undefined>([]);
+  protected readonly warehouses = this.api.activeWarehouses;
+  protected readonly mayReadWarehouses = inject(AuthService).hasPermission(
+    'warehouse.warehouse.read',
+  );
   protected readonly state = new ActionState();
   protected readonly fields = signal<readonly CustomFieldDefinition[]>([]);
   protected custom: CustomFieldGroup = customFieldGroup([]);
@@ -192,9 +196,8 @@ export class ProductForm {
       this.form.controls.baseUnitId.disable();
     }
     await this.state.run(async () => {
-      const [options, warehouses, product, fields] = await Promise.all([
+      const [options, product, fields] = await Promise.all([
         this.api.options(),
-        this.api.activeWarehouses(),
         id ? this.api.product(id) : Promise.resolve(undefined),
         this.customFields.published(PRODUCT_ENTITY),
       ]);
@@ -202,13 +205,6 @@ export class ProductForm {
       this.custom = customFieldGroup(fields, product?.customAttributes);
       this.units.set(options.units);
       this.categories.set(options.categories);
-      const current = product?.defaultWarehouse;
-      // A default warehouse deactivated since it was chosen may stay, so it must stay choosable.
-      this.warehouses.set(
-        current && warehouses && !warehouses.some((warehouse) => warehouse.id === current.id)
-          ? [current, ...warehouses]
-          : warehouses,
-      );
       if (product) {
         this.editing.set(product);
         for (const other of product.units) {

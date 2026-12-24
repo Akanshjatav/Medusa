@@ -1,14 +1,15 @@
-import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, output, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
-import { InventoryApi, WarehouseReference } from './inventory-api';
+import { AuthService } from '../../core/auth/auth.service';
+import { ChoiceField } from '../../core/ui/choice-field';
+import { InventoryApi } from './inventory-api';
 import { PickedProduct, pickedProduct, ProductPicker } from './product-picker';
 
 /** The product and warehouse filters that the stock lists share. Values are IDs, empty for all. */
 @Component({
-  imports: [MatFormFieldModule, MatSelectModule, ProductPicker],
+  imports: [ChoiceField, MatFormFieldModule, ProductPicker],
   selector: 'app-stock-filters',
   styles: `
     :host {
@@ -29,19 +30,15 @@ import { PickedProduct, pickedProduct, ProductPicker } from './product-picker';
         subscriptSizing="dynamic"
       />
     }
-    @if (warehouses(); as warehouses) {
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Warehouse</mat-label>
-        <mat-select
-          [value]="warehouse()"
-          (selectionChange)="changed.emit({ warehouse: $event.value })"
-        >
-          <mat-option value="">All warehouses</mat-option>
-          @for (option of warehouses; track option.id) {
-            <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+    @if (mayReadWarehouses) {
+      <app-choice-field
+        label="Warehouse"
+        noun="warehouse"
+        filter
+        [control]="warehouseFilter"
+        [source]="warehouses"
+        (picked)="changed.emit({ warehouse: $event?.id ?? '' })"
+      />
     }
   `,
 })
@@ -54,8 +51,11 @@ export class StockFilters {
   readonly changed = output<Record<string, string>>();
 
   protected readonly picker = new FormControl<PickedProduct | string | null>(null);
-  /** Undefined until loaded, or when the user may not read warehouses. */
-  protected readonly warehouses = signal<readonly WarehouseReference[] | undefined>(undefined);
+  protected readonly warehouses = this.api.allWarehouses;
+  protected readonly warehouseFilter = new FormControl('', { nonNullable: true });
+  protected readonly mayReadWarehouses = inject(AuthService).hasPermission(
+    'warehouse.warehouse.read',
+  );
 
   constructor() {
     this.picker.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
@@ -69,7 +69,7 @@ export class StockFilters {
       const id = this.product();
       untracked(() => void this.showProduct(id));
     });
-    void this.api.warehouses().then((found) => this.warehouses.set(found));
+    effect(() => this.warehouseFilter.setValue(this.warehouse()));
   }
 
   /** Shows the name of a product that came from the address. */

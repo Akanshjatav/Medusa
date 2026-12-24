@@ -5,10 +5,10 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { createAppConfig } from '../../app.config';
 import { TokenStore } from '../../core/auth/token-store';
+import { pickChoice } from '../../core/ui/choice-field.testing';
 
 const API = 'https://api.example/api/v1';
 const DOCUMENTS = '/inventory/stock-documents';
-const WAREHOUSES = '/warehouse/warehouses?page=0&size=100&sort=code&direction=asc';
 const PRODUCT_SEARCH = '/inventory/products?page=0&size=20&sort=code&direction=asc';
 const LEVELS = '/inventory/balances?page=0&size=20&sort=product&direction=asc';
 const PCS = { id: 'u1', code: 'PCS', name: 'Piece', decimalPlaces: 0 };
@@ -141,6 +141,7 @@ describe('the stock pages', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
   const request = (path: string) =>
     vi.waitFor(() => http.expectOne(`${API}${path}`), { timeout: 5000 });
+  const picker = { request, stable };
   const page = (items: unknown[]) => ({ items, page: 0, size: 20, totalItems: items.length });
   const navigation = async () => (await request('/platform/navigation')).flush(ENTRIES);
   const shows = (part: string) => vi.waitFor(() => expect(text()).toContain(part));
@@ -230,13 +231,11 @@ describe('the stock pages', () => {
 
   async function openForm(command: string) {
     await open(`stock/${command}`);
-    (await request(`${WAREHOUSES}&active=true`)).flush(page([MAIN]));
     await stable();
   }
 
   it('lists stock, filters it by product and opens its movements', async () => {
     await open('stock');
-    (await request(WAREHOUSES)).flush(page([MAIN]));
     (await request(LEVELS)).flush(page([LEVEL]));
     await shows('1,024.5 PCS');
     await stable();
@@ -251,7 +250,6 @@ describe('the stock pages', () => {
 
     link('HAM-01 · Hammer')!.click();
     await navigation();
-    (await request(WAREHOUSES)).flush(page([MAIN]));
     (await request('/inventory/products/p1')).flush(HAMMER);
     (
       await request(
@@ -279,10 +277,10 @@ describe('the stock pages', () => {
   it('receives stock, and sends the same key again when an answer was lost', async () => {
     await openForm('receive');
     await click('Receive stock');
-    await shows('Choose a warehouse.');
+    await shows('Choose a warehouse from the list.');
     expect(text()).toContain('Choose a product from the list.');
 
-    await choose('warehouseId', 'MAIN · Main warehouse');
+    await pickChoice(picker, 'Warehouse', '/warehouse/warehouses', [MAIN], 'MAIN · Main warehouse');
     type('[formcontrolname="reference"]', 'DN-1042');
     await chooseHammer();
     (await request('/inventory/products/p1')).flush(HAMMER);
@@ -320,7 +318,7 @@ describe('the stock pages', () => {
 
   it('adjusts stock only with a reason, and explains a refusal', async () => {
     await openForm('adjust');
-    await choose('warehouseId', 'MAIN · Main warehouse');
+    await pickChoice(picker, 'Warehouse', '/warehouse/warehouses', [MAIN], 'MAIN · Main warehouse');
     await chooseHammer();
     (await request('/inventory/products/p1')).flush(HAMMER);
     await vi.waitFor(() =>
@@ -349,7 +347,6 @@ describe('the stock pages', () => {
   it('filters the documents and shows a reversed one as reversed', async () => {
     const query = `${DOCUMENTS}?page=0&size=20&sort=createdAt&direction=desc`;
     await open('stock-documents');
-    (await request(WAREHOUSES)).flush(page([MAIN]));
     (await request(query)).flush(
       page([
         { ...RECEIPT, reversed: true, partlyReversed: false },
@@ -521,7 +518,6 @@ describe('the stock pages', () => {
     const done = harness.navigateByUrl('/apps/inventory/stock');
     await navigation();
     await done;
-    (await request(WAREHOUSES)).flush(page([MAIN]));
     (await request(LEVELS)).flush(page([]));
     await shows('Nothing is in stock yet.');
     expect(link('Receive')).toBeUndefined();

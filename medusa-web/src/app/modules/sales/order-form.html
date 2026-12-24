@@ -5,17 +5,15 @@
   } @else {
     <form class="form-page" [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <div class="pair">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Customer</mat-label>
-          <mat-select formControlName="customerId" required>
-            @for (customer of customers(); track customer.id) {
-              <mat-option [value]="customer.id"
-                >{{ customer.code }} · {{ customer.name }}</mat-option
-              >
-            }
-          </mat-select>
-          <mat-error>Choose a customer.</mat-error>
-        </mat-form-field>
+        <app-choice-field
+          label="Customer"
+          noun="customer"
+          required
+          compact
+          [control]="form.controls.customerId"
+          [source]="customers"
+          [known]="editing()?.customer ?? null"
+        />
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Deliver to</mat-label>
           <mat-select formControlName="deliveryAddressId">
@@ -26,18 +24,16 @@
           </mat-select>
           <mat-hint>The order keeps a copy of this address.</mat-hint>
         </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Warehouse</mat-label>
-          <mat-select formControlName="warehouseId" required>
-            @for (warehouse of warehouses(); track warehouse.id) {
-              <mat-option [value]="warehouse.id"
-                >{{ warehouse.code }} · {{ warehouse.name }}</mat-option
-              >
-            }
-          </mat-select>
-          <mat-hint>Where the goods are sent from.</mat-hint>
-          <mat-error>Choose a warehouse.</mat-error>
-        </mat-form-field>
+        <app-choice-field
+          label="Warehouse"
+          noun="warehouse"
+          hint="Where the goods are sent from."
+          required
+          compact
+          [control]="form.controls.warehouseId"
+          [source]="warehouses"
+          [known]="editing()?.warehouse ?? onlyWarehouse()"
+        />
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Requested on</mat-label>
           <input matInput type="date" formControlName="requestedOn" />

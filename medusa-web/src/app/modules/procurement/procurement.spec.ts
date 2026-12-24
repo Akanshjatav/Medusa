@@ -5,13 +5,11 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { createAppConfig } from '../../app.config';
 import { TokenStore } from '../../core/auth/token-store';
+import { pickChoice } from '../../core/ui/choice-field.testing';
 
 const API = 'https://api.example/api/v1';
 const ORDERS = '/procurement/purchase-orders';
 const RECEIPTS = '/procurement/goods-receipts';
-const SUPPLIER_OPTIONS = '/supplier/suppliers?page=0&size=100&sort=code&direction=asc&active=true';
-const WAREHOUSE_OPTIONS =
-  '/warehouse/warehouses?page=0&size=100&sort=code&direction=asc&active=true';
 const RECEIPTS_OF_O1 = `${RECEIPTS}?page=0&size=100&sort=createdAt&direction=desc&purchaseOrderId=o1`;
 const ACME = { id: 's1', code: 'ACME', name: 'Acme Tools', active: true };
 const MAIN = { id: 'w1', code: 'MAIN', name: 'Main warehouse', active: true };
@@ -130,6 +128,7 @@ describe('the procurement module', () => {
   const request = (path: string) =>
     vi.waitFor(() => http.expectOne(`${API}${path}`), { timeout: 5000 });
   const page = (items: unknown[]) => ({ items, page: 0, size: 20, totalItems: items.length });
+  const picker = { request, stable };
   const navigation = async () => (await request('/platform/navigation')).flush(ENTRIES);
 
   async function login(permissions: string[]) {
@@ -184,24 +183,9 @@ describe('the procurement module', () => {
     field.dispatchEvent(new Event('input'));
   }
 
-  async function choose(select: string, option: string) {
-    document.querySelector<HTMLElement>(`${select} .mat-mdc-select-trigger`)!.click();
-    await stable();
-    const match = await vi.waitFor(() => {
-      const found = Array.from(document.querySelectorAll<HTMLElement>('mat-option')).find(
-        (o) => o.textContent.trim() === option,
-      );
-      expect(found, `option ${option}`).toBeDefined();
-      return found!;
-    });
-    match.click();
-    await stable();
-  }
-
   it('lists purchase orders with their status and total', async () => {
     await login([READ]);
     await go('/apps/procurement/orders');
-    (await request(SUPPLIER_OPTIONS)).flush(page([ACME]));
     (await request(`${ORDERS}?page=0&size=20&sort=createdAt&direction=desc`)).flush(page([ORDER]));
     await vi.waitFor(() => expect(text()).toContain('PO-00001'));
     expect(text()).toContain('ACME · Acme Tools');
@@ -245,11 +229,9 @@ describe('the procurement module', () => {
   it('creates an order in the unit the supplier usually sells in', async () => {
     await login([READ, MANAGE]);
     await go('/apps/procurement/orders/new');
-    (await request(WAREHOUSE_OPTIONS)).flush(page([MAIN]));
-    (await request(SUPPLIER_OPTIONS)).flush(page([ACME]));
     await stable();
-    await choose('mat-select[formcontrolname="supplierId"]', 'ACME · Acme Tools');
-    await choose('mat-select[formcontrolname="warehouseId"]', 'MAIN · Main warehouse');
+    await pickChoice(picker, 'Supplier', '/supplier/suppliers', [ACME], 'ACME · Acme Tools');
+    await pickChoice(picker, 'Warehouse', '/warehouse/warehouses', [MAIN], 'MAIN · Main warehouse');
     const product = document.querySelector<HTMLInputElement>('app-product-field input')!;
     product.focus();
     product.dispatchEvent(new Event('focusin'));
@@ -376,9 +358,10 @@ describe('the procurement module', () => {
     });
     (await button('Make purchase order')).click();
     const box = await dialog();
-    (await request(SUPPLIER_OPTIONS)).flush(page([ACME]));
     await stable();
-    await choose('mat-dialog-container mat-select', 'ACME · Acme Tools');
+    await pickChoice(picker, 'Supplier', '/supplier/suppliers', [ACME], 'ACME · Acme Tools', {
+      root: box,
+    });
     (await button('Make purchase order', box)).click();
     const making = await request('/procurement/requisitions/q1/order');
     expect(making.request.body).toEqual({ supplierId: 's1' });

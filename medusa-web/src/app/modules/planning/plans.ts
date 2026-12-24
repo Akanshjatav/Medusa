@@ -4,24 +4,18 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatPaginatorModule } from '@angular/material/paginator';
-import { MatSelectModule } from '@angular/material/select';
+import { FormControl } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../core/ui/action-state';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { ConfirmDialog, ConfirmDialogData } from '../../core/ui/confirm-dialog';
 import { listParams, toPage, toText } from '../../core/ui/list-query';
 import { PageHeader } from '../../core/ui/page-header';
 import { PlanDialog, PlanDialogData } from './plan-dialog';
-import {
-  MANAGE_PLANNING,
-  Page,
-  PlanningApi,
-  PRODUCT_URL,
-  Reference,
-  StockPlan,
-} from './planning-api';
+import { MANAGE_PLANNING, Page, PlanningApi, PRODUCT_URL, StockPlan } from './planning-api';
 
 /** The stock to keep per product and warehouse. Page and warehouse are in the address. */
 @Component({
@@ -30,7 +24,7 @@ import {
     MatButtonModule,
     MatFormFieldModule,
     MatPaginatorModule,
-    MatSelectModule,
+    ChoiceField,
     MatTableModule,
     PageHeader,
     RouterLink,
@@ -47,22 +41,22 @@ import {
   template: `
     <app-page-header title="Stock plans">
       @if (mayManage) {
-        <button matButton="filled" type="button" [disabled]="!warehouses().length" (click)="add()">
+        <button matButton="filled" type="button" [disabled]="!firstWarehouse()" (click)="add()">
           Add plan
         </button>
       }
     </app-page-header>
     <section class="panel flush">
       <div class="toolbar">
-        <mat-form-field appearance="outline" class="filter" subscriptSizing="dynamic">
-          <mat-label>Warehouse</mat-label>
-          <mat-select [value]="warehouse()" (selectionChange)="show({ warehouse: $event.value })">
-            <mat-option value="">All warehouses</mat-option>
-            @for (option of warehouses(); track option.id) {
-              <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-choice-field
+          class="filter"
+          label="Warehouse"
+          noun="warehouse"
+          filter
+          [control]="warehouseFilter"
+          [source]="warehouses"
+          (picked)="show({ warehouse: $event?.id ?? '' })"
+        />
         @if (plans(); as plans) {
           <span>{{ plans.totalItems }} {{ plans.totalItems === 1 ? 'plan' : 'plans' }}</span>
         }
@@ -167,7 +161,10 @@ export class StockPlans implements OnInit {
     'leadTime',
     'actions',
   ];
-  protected readonly warehouses = signal<readonly Reference[]>([]);
+  protected readonly warehouses = this.api.warehouses;
+  protected readonly warehouseFilter = new FormControl('', { nonNullable: true });
+  /** For a new plan when no warehouse is chosen; none means a plan can't be added yet. */
+  protected readonly firstWarehouse = signal('');
   protected readonly plans = signal<Page<StockPlan> | undefined>(undefined);
   protected readonly state = new ActionState();
   private readonly options = new ActionState();
@@ -178,22 +175,24 @@ export class StockPlans implements OnInit {
       const warehouse = this.warehouse();
       untracked(() => void this.load(page, warehouse));
     });
+    effect(() => this.warehouseFilter.setValue(this.warehouse()));
   }
 
   ngOnInit(): void {
-    void this.options.run(async () => this.warehouses.set(await this.api.warehouseOptions()));
+    void this.options.run(async () =>
+      this.firstWarehouse.set((await this.api.warehouses.find('')).items[0]?.id ?? ''),
+    );
   }
 
   protected async add(): Promise<void> {
     const data: PlanDialogData = {
-      warehouses: this.warehouses(),
-      warehouseId: this.warehouse() || this.warehouses()[0]?.id || '',
+      warehouseId: this.warehouse() || this.firstWarehouse(),
     };
     await this.open(data);
   }
 
   protected async edit(plan: StockPlan): Promise<void> {
-    await this.open({ warehouses: this.warehouses(), warehouseId: plan.warehouse.id, plan });
+    await this.open({ warehouseId: plan.warehouse.id, plan });
   }
 
   protected async remove(plan: StockPlan): Promise<void> {

@@ -4,12 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { createAppConfig } from '../../app.config';
 import { TokenStore } from '../../core/auth/token-store';
+import { pickChoice } from '../../core/ui/choice-field.testing';
 import { thisMonth } from './reports-api';
 
 const API = 'https://api.example/api/v1';
-const OPTIONS = 'page=0&size=100&sort=code&direction=asc&active=true';
 const MAIN = { id: 'w1', code: 'MAIN', name: 'Main warehouse' };
-const HAMMER = { id: 'p1', code: 'HAM', name: 'Hammer' };
 const ENTRIES = ['stock', 'movements', 'purchases', 'sales'].map((key) => ({
   moduleId: 'medusa-reports',
   moduleName: 'Reports',
@@ -78,6 +77,7 @@ describe('the reports module', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
   const request = (path: string) =>
     vi.waitFor(() => http.expectOne(`${API}${path}`), { timeout: 5000 });
+  const picker = { request, stable };
   const page = (items: unknown[]) => ({ items, page: 0, size: 100, totalItems: items.length });
   const navigation = async () => (await request('/platform/navigation')).flush(ENTRIES);
 
@@ -108,34 +108,15 @@ describe('the reports module', () => {
     });
   }
 
-  async function choose(select: string, option: string) {
-    Array.from(document.querySelectorAll<HTMLElement>('mat-form-field'))
-      .find((field) => field.textContent.includes(select))!
-      .querySelector<HTMLElement>('.mat-mdc-select-trigger')!
-      .click();
-    await stable();
-    const match = await vi.waitFor(() => {
-      const found = Array.from(document.querySelectorAll<HTMLElement>('mat-option')).find(
-        (o) => o.textContent.trim() === option,
-      );
-      expect(found, `option ${option}`).toBeDefined();
-      return found!;
-    });
-    match.click();
-    await stable();
-  }
-
   it('shows stock with its value, filters it, and downloads every row', async () => {
     await open('/apps/reports/stock');
     (await request('/reports/stock')).flush(STOCK);
-    (await request(`/warehouse/warehouses?${OPTIONS}`)).flush(page([MAIN]));
-    (await request(`/inventory/products?${OPTIONS}`)).flush(page([HAMMER]));
     await vi.waitFor(() => expect(text()).toContain('Value: INR 308.00'));
     expect(text()).toContain('1 without a price');
     expect(text()).toContain('No price');
     expect(text()).toContain('INR 11.00');
 
-    await choose('Warehouse', 'MAIN · Main warehouse');
+    await pickChoice(picker, 'Warehouse', '/warehouse/warehouses', [MAIN], 'MAIN · Main warehouse');
     (await request('/reports/stock?warehouseId=w1')).flush({
       ...STOCK,
       rows: [STOCK.rows[0]],
@@ -163,11 +144,6 @@ describe('the reports module', () => {
   it('says when stock has no values because Procurement is off', async () => {
     await open('/apps/reports/stock');
     (await request('/reports/stock')).flush({ ...STOCK, valued: false, totals: [], unpriced: 2 });
-    (await request(`/warehouse/warehouses?${OPTIONS}`)).flush(
-      {},
-      { status: 403, statusText: 'Forbidden' },
-    );
-    (await request(`/inventory/products?${OPTIONS}`)).flush(page([]));
     await vi.waitFor(() => expect(text()).toContain('the Procurement module is switched off'));
     expect(text()).not.toContain('Average price');
   });
@@ -193,8 +169,6 @@ describe('the reports module', () => {
         },
       ],
     });
-    (await request(`/sales/customers?${OPTIONS}`)).flush(page([]));
-    (await request(`/inventory/products?${OPTIONS}`)).flush(page([HAMMER]));
     await vi.waitFor(() => expect(text()).toContain('SHOP · Shop'));
     expect(text()).toContain('10 PCS');
 

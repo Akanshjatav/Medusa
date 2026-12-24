@@ -5,11 +5,11 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { createAppConfig } from '../../app.config';
 import { TokenStore } from '../../core/auth/token-store';
+import { choiceInput, choiceSearch, pickChoice } from '../../core/ui/choice-field.testing';
 
 const API = 'https://api.example/api/v1';
 const ORDERS = '/sales/orders';
 const LIST = `${ORDERS}?page=0&size=20&sort=createdAt&direction=desc`;
-const CUSTOMER_OPTIONS = '/sales/customers?page=0&size=100&sort=code&direction=asc&active=true';
 const ENTRIES = [
   {
     moduleId: 'medusa-sales',
@@ -153,6 +153,7 @@ describe('the sales order pages', () => {
   const stable = () => TestBed.inject(ApplicationRef).whenStable();
   const request = (path: string) =>
     vi.waitFor(() => http.expectOne(`${API}${path}`), { timeout: 5000 });
+  const picker = { request, stable };
   const page = (items: unknown[]) => ({ items, page: 0, size: 20, totalItems: items.length });
   const navigation = async () => (await request('/platform/navigation')).flush(ENTRIES);
 
@@ -211,6 +212,20 @@ describe('the sales order pages', () => {
     field.dispatchEvent(new Event('input'));
   }
 
+  it('picks the customer by searching, and the only warehouse at once', async () => {
+    await login([READ, MANAGE]);
+    await go('/apps/sales/orders/new');
+    (await request(choiceSearch('/warehouse/warehouses'))).flush(page([MAIN]));
+    await vi.waitFor(() => expect(choiceInput('Warehouse').value).toBe('MAIN · Main'));
+    (await button('Save as draft')).click();
+    await vi.waitFor(() => expect(text()).toContain('Choose a customer from the list.'));
+
+    await pickChoice(picker, 'Customer', '/sales/customers', [SHOP], 'SHOP · Corner Shop');
+    (await request('/sales/customers/c1')).flush({ ...SHOP, addresses: [] });
+    await vi.waitFor(() => expect(text()).not.toContain('Choose a customer from the list.'));
+    expect(choiceInput('Customer').value).toBe('SHOP · Corner Shop');
+  });
+
   it('lists orders and marks those that are short of stock', async () => {
     await login([READ, MANAGE]);
     await vi.waitFor(() => expect(link('Sales orders')).toBeDefined());
@@ -222,7 +237,6 @@ describe('the sales order pages', () => {
         { ...DRAFT, id: 'o2', number: 'SO-00002', lineCount: 1 },
       ]),
     );
-    (await request(CUSTOMER_OPTIONS)).flush(page([SHOP]));
     await vi.waitFor(() => expect(text()).toContain('SO-00002'));
     expect(text()).toContain('SHOP · Corner Shop (PO-778)');
     expect(text()).toContain('Confirmed');

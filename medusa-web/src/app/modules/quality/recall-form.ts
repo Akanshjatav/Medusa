@@ -3,12 +3,13 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { ActionState } from '../../core/ui/action-state';
+import { Choice, choiceLabel, ChoiceField } from '../../core/ui/choice-field';
+import { Icon } from '../../core/ui/icon';
 import { PageHeader } from '../../core/ui/page-header';
 import { picked, productRequired, ProductControl, QualityProductField } from './product-field';
-import { QualityApi, RECALLS_URL, Reference } from './quality-api';
+import { QualityApi, RECALLS_URL } from './quality-api';
 
 /** Opens a recall: blocks the product's free stock in the chosen warehouses at once. */
 @Component({
@@ -16,7 +17,8 @@ import { QualityApi, RECALLS_URL, Reference } from './quality-api';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
+    ChoiceField,
+    Icon,
     PageHeader,
     QualityProductField,
     ReactiveFormsModule,
@@ -35,6 +37,21 @@ import { QualityApi, RECALLS_URL, Reference } from './quality-api';
     }
     .dates mat-form-field {
       flex: 1;
+    }
+    .chosen {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      list-style: none;
+      margin: -0.75rem 0 0.5rem;
+      padding: 0;
+    }
+    .chosen li {
+      align-items: center;
+      background: var(--mds-accent-soft);
+      border-radius: 999px;
+      display: inline-flex;
+      padding-left: 0.75rem;
     }
     mat-form-field {
       width: 100%;
@@ -61,17 +78,31 @@ import { QualityApi, RECALLS_URL, Reference } from './quality-api';
             <mat-error>Enter the last dispatch date to look at.</mat-error>
           </mat-form-field>
         </div>
-        <mat-form-field appearance="outline">
-          <mat-label>Warehouses to block stock in</mat-label>
-          <mat-select multiple required formControlName="warehouseIds">
-            @for (warehouse of warehouses(); track warehouse.id) {
-              <mat-option [value]="warehouse.id"
-                >{{ warehouse.code }} · {{ warehouse.name }}</mat-option
+        <app-choice-field
+          label="Add a warehouse to block stock in"
+          noun="warehouse"
+          [control]="adding"
+          [source]="warehouses"
+          (picked)="add($event)"
+        />
+        <ul class="chosen" aria-label="Warehouses to block stock in">
+          @for (warehouse of chosen(); track warehouse.id) {
+            <li>
+              {{ label(warehouse) }}
+              <button
+                matIconButton
+                type="button"
+                [attr.aria-label]="'Remove ' + warehouse.code"
+                (click)="remove(warehouse)"
               >
-            }
-          </mat-select>
-          <mat-error>Choose at least one warehouse.</mat-error>
-        </mat-form-field>
+                <app-icon name="close" />
+              </button>
+            </li>
+          }
+        </ul>
+        @if (form.controls.warehouseIds.invalid && form.controls.warehouseIds.touched) {
+          <p class="error" role="alert">Choose at least one warehouse.</p>
+        }
         <mat-form-field appearance="outline">
           <mat-label>Reason</mat-label>
           <textarea matInput rows="3" required formControlName="reason"></textarea>
@@ -95,7 +126,11 @@ export class RecallForm implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly crumbs = [{ label: 'Recalls', url: RECALLS_URL }];
-  protected readonly warehouses = signal<readonly Reference[]>([]);
+  protected readonly warehouses = this.api.warehouses;
+  protected readonly label = choiceLabel;
+  /** The picker for the next warehouse; emptied after each one. */
+  protected readonly adding = new FormControl('', { nonNullable: true });
+  protected readonly chosen = signal<readonly Choice[]>([]);
   protected readonly problem = signal('');
   protected readonly state = new ActionState();
   protected readonly form = new FormGroup({
@@ -113,7 +148,33 @@ export class RecallForm implements OnInit {
   });
 
   ngOnInit(): void {
-    void this.state.run(async () => this.warehouses.set(await this.api.warehouseOptions()));
+    // With only one warehouse, block stock there unless told otherwise.
+    void this.state.run(async () => {
+      const page = await this.api.warehouses.find('');
+      if (page.totalItems === 1 && !this.chosen().length) {
+        this.add(page.items[0]);
+      }
+    });
+  }
+
+  protected add(warehouse: Choice | null): void {
+    if (warehouse && !this.chosen().some((chosen) => chosen.id === warehouse.id)) {
+      this.chosen.update((chosen) => [...chosen, warehouse]);
+      this.sync();
+    }
+    // Ready for the next one.
+    setTimeout(() => this.adding.setValue(''));
+  }
+
+  protected remove(warehouse: Choice): void {
+    this.chosen.update((chosen) => chosen.filter((other) => other.id !== warehouse.id));
+    this.sync();
+  }
+
+  private sync(): void {
+    const ids = this.chosen().map((warehouse) => warehouse.id);
+    this.form.controls.warehouseIds.setValue(ids);
+    this.form.controls.warehouseIds.markAsTouched();
   }
 
   protected async save(): Promise<void> {

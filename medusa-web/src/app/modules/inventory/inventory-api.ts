@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CustomValues } from '../../core/metadata/custom-fields';
 import { APP_CONFIG } from '../../core/config/app-config';
+import { listSource } from '../../core/ui/choice-field';
 import { Direction } from '../../core/ui/list-query';
 
 export const READ_CATALOG = 'inventory.catalog.read';
@@ -235,29 +236,13 @@ export class InventoryApi {
     return { units: units.items, categories: categories.items };
   }
 
-  /**
-   * Active warehouses for the default-warehouse choice, read from Warehouse's own API. Undefined
-   * when the user may not read warehouses.
-   */
-  activeWarehouses(): Promise<readonly WarehouseReference[] | undefined> {
-    return this.warehouses({ active: true });
-  }
+  /** Active warehouses to pick from; needs Warehouse's read permission. */
+  readonly activeWarehouses = listSource(this.http, `${this.base}/api/v1/warehouse/warehouses`);
 
-  /** Also inactive warehouses, which may still hold stock. Undefined as for active ones. */
-  async warehouses(
-    filters: Record<string, boolean> = {},
-  ): Promise<readonly WarehouseReference[] | undefined> {
-    try {
-      const page = await firstValueFrom(
-        this.http.get<Page<WarehouseReference>>(`${this.base}/api/v1/warehouse/warehouses`, {
-          params: { page: 0, size: MAX_OPTIONS, sort: 'code', direction: 'asc', ...filters },
-        }),
-      );
-      return page.items;
-    } catch {
-      return undefined;
-    }
-  }
+  /** Also inactive warehouses, which may still hold stock; for filters. */
+  readonly allWarehouses = listSource(this.http, `${this.base}/api/v1/warehouse/warehouses`, {
+    includeInactive: true,
+  });
 
   private list<T>(
     resource: string,

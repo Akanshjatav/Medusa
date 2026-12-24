@@ -22,16 +22,16 @@
         }
       </mat-select>
     </mat-form-field>
-    @if (suppliers().length) {
-      <mat-form-field appearance="outline" class="filter" subscriptSizing="dynamic">
-        <mat-label>Supplier</mat-label>
-        <mat-select [value]="supplier()" (selectionChange)="show({ supplier: $event.value })">
-          <mat-option value="">All suppliers</mat-option>
-          @for (option of suppliers(); track option.id) {
-            <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+    @if (maySeeSuppliers) {
+      <app-choice-field
+        class="filter"
+        label="Supplier"
+        noun="supplier"
+        filter
+        [control]="supplierFilter"
+        [source]="suppliers"
+        (picked)="show({ supplier: $event?.id ?? '' })"
+      />
     }
     @if (orders(); as orders) {
       <span>{{ orders.totalItems }} {{ orders.totalItems === 1 ? 'order' : 'orders' }}</span>

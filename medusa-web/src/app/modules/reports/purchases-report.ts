@@ -1,13 +1,15 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { PageHeader } from '../../core/ui/page-header';
 import { ReportPage } from './report-page';
-import { money, Option, ReportsApi, SpendReport, thisMonth } from './reports-api';
+import { money, ReportsApi, SpendReport, thisMonth } from './reports-api';
 
 /** What was received from each supplier over a period, at the order prices. */
 @Component({
@@ -16,6 +18,7 @@ import { money, Option, ReportsApi, SpendReport, thisMonth } from './reports-api
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    ChoiceField,
     MatSelectModule,
     MatTableModule,
     PageHeader,
@@ -48,15 +51,14 @@ import { money, Option, ReportsApi, SpendReport, thisMonth } from './reports-api
           <mat-label>To</mat-label>
           <input matInput type="date" [value]="page.query()['to']" (change)="date('to', $event)" />
         </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Supplier</mat-label>
-          <mat-select value="" (selectionChange)="page.set({ supplierId: $event.value })">
-            <mat-option value="">All suppliers</mat-option>
-            @for (option of suppliers(); track option.id) {
-              <mat-option [value]="option.id">{{ option.code }} · {{ option.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-choice-field
+          label="Supplier"
+          noun="supplier"
+          filter
+          [control]="filters.supplierId"
+          [source]="sources.suppliers"
+          (picked)="page.set({ supplierId: $event?.id ?? '' })"
+        />
       </div>
       <p class="error" role="alert">{{ page.state.error() || page.downloading.error() }}</p>
       @if (page.report(); as report) {
@@ -113,18 +115,21 @@ import { money, Option, ReportsApi, SpendReport, thisMonth } from './reports-api
 export class PurchasesReportPage implements OnInit {
   private readonly api = inject(ReportsApi);
 
+  protected readonly sources = this.api.sources;
+  protected readonly filters = {
+    supplierId: new FormControl('', { nonNullable: true }),
+  };
+
   protected readonly page = new ReportPage<SpendReport>(
     (query) => this.api.purchases(query),
     (query) => this.api.csv('purchases', query),
     thisMonth(),
   );
   protected readonly columns = ['supplier', 'receipts', 'value'];
-  protected readonly suppliers = signal<readonly Option[]>([]);
   protected readonly money = money;
 
   ngOnInit(): void {
     void this.page.refresh();
-    void this.api.options('suppliers').then((options) => this.suppliers.set(options));
   }
 
   protected date(key: 'from' | 'to', event: Event): void {

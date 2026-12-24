@@ -1,5 +1,6 @@
 package com.medusa.modules.supplier.api;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,6 +13,9 @@ public interface SupplierLookup {
 
     /** Empty when there is no such supplier in the organization. Inactive suppliers are found. */
     Optional<SupplierSummary> find(UUID organizationId, UUID supplierId);
+
+    /** The organization's suppliers among these, in one query; the others are left out. Inactive ones are found. */
+    List<SupplierSummary> findAll(UUID organizationId, Collection<UUID> supplierIds);
 
     /**
      * For a command that is about to use the supplier.

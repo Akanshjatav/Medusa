@@ -24,9 +24,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../core/ui/action-state';
+import { ChoiceField } from '../../core/ui/choice-field';
 import { Icon } from '../../core/ui/icon';
 import { PageHeader } from '../../core/ui/page-header';
-import { InventoryApi, Product, UnitReference, WarehouseReference } from './inventory-api';
+import { InventoryApi, Product, UnitReference } from './inventory-api';
 import {
   PickedProduct,
   pickedProduct,
@@ -79,6 +80,7 @@ interface Line {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    ChoiceField,
     MatSelectModule,
     PageHeader,
     ProductPicker,
@@ -149,8 +151,10 @@ export class StockForm implements OnInit {
     this.auth.hasPermission(COMMANDS[this.command()].permission),
   );
   protected readonly adjusting = computed(() => this.command() === 'adjust');
-  /** Undefined when the user may not read warehouses. */
-  protected readonly warehouses = signal<readonly WarehouseReference[] | undefined>([]);
+  protected readonly warehouses = this.api.activeWarehouses;
+  protected readonly mayReadWarehouses = inject(AuthService).hasPermission(
+    'warehouse.warehouse.read',
+  );
   protected readonly state = new ActionState();
   protected readonly lines = signal<readonly Line[]>([]);
   protected readonly form = this.builder.group({
@@ -162,7 +166,6 @@ export class StockForm implements OnInit {
 
   constructor() {
     this.addLine();
-    void this.api.activeWarehouses().then((found) => this.warehouses.set(found));
   }
 
   ngOnInit(): void {

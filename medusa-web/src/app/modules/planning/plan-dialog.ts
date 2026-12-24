@@ -4,13 +4,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { ActionState } from '../../core/ui/action-state';
-import { PlanningApi, Reference, StockPlan } from './planning-api';
+import { ChoiceField } from '../../core/ui/choice-field';
+import { PlanningApi, StockPlan } from './planning-api';
 import { picked, PlanningProductField, productRequired, ProductControl } from './product-field';
 
 export interface PlanDialogData {
-  readonly warehouses: readonly Reference[];
   /** Preselected for a new plan. */
   readonly warehouseId: string;
   /** The plan to change; a new one when left out. */
@@ -26,7 +25,7 @@ const LEVEL = [Validators.required, Validators.min(0)];
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
+    ChoiceField,
     PlanningProductField,
     ReactiveFormsModule,
   ],
@@ -54,17 +53,14 @@ const LEVEL = [Validators.required, Validators.min(0)];
             In {{ data.plan.warehouse.code }}, quantities in {{ data.plan.unit?.code }}.
           </p>
         } @else {
-          <mat-form-field appearance="outline" class="wide">
-            <mat-label>Warehouse</mat-label>
-            <mat-select required formControlName="warehouseId">
-              @for (warehouse of data.warehouses; track warehouse.id) {
-                <mat-option [value]="warehouse.id"
-                  >{{ warehouse.code }} · {{ warehouse.name }}</mat-option
-                >
-              }
-            </mat-select>
-            <mat-error>Choose a warehouse.</mat-error>
-          </mat-form-field>
+          <app-choice-field
+            class="wide"
+            label="Warehouse"
+            noun="warehouse"
+            required
+            [control]="form.controls.warehouseId"
+            [source]="warehouses"
+          />
           <div class="wide">
             <app-planning-product-field [control]="form.controls.product" />
           </div>
@@ -118,6 +114,7 @@ const LEVEL = [Validators.required, Validators.min(0)];
 })
 export class PlanDialog {
   private readonly api = inject(PlanningApi);
+  protected readonly warehouses = this.api.warehouses;
   private readonly dialog = inject<MatDialogRef<PlanDialog, StockPlan>>(MatDialogRef);
   protected readonly data = inject<PlanDialogData>(MAT_DIALOG_DATA);
 
