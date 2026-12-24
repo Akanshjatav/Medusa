@@ -1,5 +1,6 @@
 package com.medusa.modules.sales.service;
 
+import com.medusa.contracts.events.EventOutbox;
 import static com.medusa.modules.sales.service.SalesReferences.conflict;
 import static com.medusa.modules.sales.service.SalesReferences.refused;
 
@@ -80,11 +81,12 @@ public class ReturnService {
     private final StockReceiving stock;
     private final AuditRecorder audit;
     private final ApplicationEventPublisher events;
+    private final EventOutbox outbox;
     private final Clock clock;
 
     ReturnService(CustomerReturnRepository returns, CustomerReturnLineRepository lines, SalesOrderRepository orders,
             SalesOrderLineRepository orderLines, SalesOrderService orderService, SalesNumberSequences numbers,
-            SalesReferences references, StockReceiving stock, AuditRecorder audit, ApplicationEventPublisher events,
+            SalesReferences references, StockReceiving stock, AuditRecorder audit, ApplicationEventPublisher events, EventOutbox outbox,
             Clock clock) {
         this.returns = returns;
         this.lines = lines;
@@ -96,6 +98,7 @@ public class ReturnService {
         this.stock = stock;
         this.audit = audit;
         this.events = events;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -217,10 +220,12 @@ public class ReturnService {
         customerReturn.post(caller.id(), now, posted.postingDate(), posted.documentId());
         customerReturn = returns.saveAndFlush(customerReturn);
         // Quality, when active, holds the goods for inspection in this transaction (decision 45).
-        events.publishEvent(new ReturnPosted(caller, customerReturn.getId(), customerReturn.getNumber(),
+        ReturnPosted event = new ReturnPosted(caller, customerReturn.getId(), customerReturn.getNumber(),
                 order.getNumber(), customerReturn.getWarehouseId(), posted.documentId(),
                 received.stream().map(line -> new ReturnPosted.Line(line.getId(), line.getProductId(),
-                        baseUnit(known, line), line.getQuantity())).toList()));
+                        baseUnit(known, line), line.getQuantity())).toList());
+        events.publishEvent(event);
+        outbox.publish(caller.organizationId(), ReturnPosted.OUTBOX_TYPE, event.recorded());
         audit.record(caller, "sales.return.posted", target(customerReturn),
                 customerReturn.getNumber() + " for " + order.getNumber());
         return response(caller, customerReturn);

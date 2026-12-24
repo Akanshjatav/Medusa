@@ -1,5 +1,6 @@
 package com.medusa.modules.procurement.service;
 
+import com.medusa.contracts.events.EventOutbox;
 import static com.medusa.modules.procurement.service.References.conflict;
 import static com.medusa.modules.procurement.service.References.refused;
 
@@ -81,12 +82,13 @@ public class GoodsReceiptService {
     private final ConfigurationReader configuration;
     private final AuditRecorder audit;
     private final ApplicationEventPublisher events;
+    private final EventOutbox outbox;
     private final Clock clock;
 
     GoodsReceiptService(GoodsReceiptRepository receipts, GoodsReceiptLineRepository lines,
             PurchaseOrderRepository orders, PurchaseOrderLineRepository orderLines, NumberSequences numbers,
             References references, StockReceiving stock, ConfigurationReader configuration, AuditRecorder audit,
-            ApplicationEventPublisher events, Clock clock) {
+            ApplicationEventPublisher events, EventOutbox outbox, Clock clock) {
         this.receipts = receipts;
         this.lines = lines;
         this.orders = orders;
@@ -97,6 +99,7 @@ public class GoodsReceiptService {
         this.configuration = configuration;
         this.audit = audit;
         this.events = events;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -212,10 +215,12 @@ public class GoodsReceiptService {
         receipt.post(caller.id(), clock.instant(), posted.postingDate(), posted.documentId());
         receipt = receipts.saveAndFlush(receipt);
         // Quality, when active, holds goods that must be inspected, in this transaction (decision 46).
-        events.publishEvent(new GoodsReceiptPosted(caller, receipt.getId(), receipt.getNumber(), order.getNumber(),
+        GoodsReceiptPosted event = new GoodsReceiptPosted(caller, receipt.getId(), receipt.getNumber(), order.getNumber(),
                 receipt.getWarehouseId(), posted.documentId(), received.stream()
                         .map(line -> new GoodsReceiptPosted.Line(line.getId(), line.getProductId(), line.getUnitId(),
-                                line.getQuantity())).toList()));
+                                line.getQuantity())).toList());
+        events.publishEvent(event);
+        outbox.publish(caller.organizationId(), GoodsReceiptPosted.OUTBOX_TYPE, event.recorded());
         audit.record(caller, "procurement.receipt.posted", target(receipt),
                 receipt.getNumber() + " for " + order.getNumber());
         return response(caller, receipt);

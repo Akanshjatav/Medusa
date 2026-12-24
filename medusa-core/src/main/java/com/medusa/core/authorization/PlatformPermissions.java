@@ -31,6 +31,8 @@ public final class PlatformPermissions {
     public static final String VIEW_SHARE = "platform.view.share";
     public static final String CONFIGURATION_EXPORT = "platform.configuration.export";
     public static final String CONFIGURATION_IMPORT = "platform.configuration.import";
+    public static final String EVENT_READ = "platform.event.read";
+    public static final String EVENT_RETRY = "platform.event.retry";
 
     public static final Map<String, String> DESCRIPTIONS = Map.ofEntries(
             entry(USER_READ, "View users"),
@@ -50,7 +52,9 @@ public final class PlatformPermissions {
             entry(METADATA_MANAGE, "Define, publish and retire custom fields"),
             entry(VIEW_SHARE, "Share saved list views with everyone, and change or delete shared ones"),
             entry(CONFIGURATION_EXPORT, "Export settings, custom fields and shared views to move them to another installation"),
-            entry(CONFIGURATION_IMPORT, "Preview and import configuration from another installation"));
+            entry(CONFIGURATION_IMPORT, "Preview and import configuration from another installation"),
+            entry(EVENT_READ, "View the delivery of events between modules"),
+            entry(EVENT_RETRY, "Deliver stuck events again"));
 
     private PlatformPermissions() {
     }

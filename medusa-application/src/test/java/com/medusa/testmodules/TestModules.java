@@ -1,5 +1,7 @@
 package com.medusa.testmodules;
 
+import com.medusa.contracts.events.EventReceiver;
+import com.medusa.contracts.events.ReceivedEvent;
 import com.medusa.contracts.module.ModuleDependency;
 import com.medusa.contracts.module.ModuleDescriptor;
 import com.medusa.contracts.module.PermissionDefinition;
@@ -11,7 +13,10 @@ import com.medusa.modules.workflow.api.FactDefinition;
 import com.medusa.modules.workflow.api.FactType;
 import com.medusa.modules.workflow.api.WorkflowSubject;
 import com.medusa.modules.workflow.api.WorkflowSubjects;
+import com.medusa.core.audit.service.AuditService;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,6 +59,60 @@ public final class TestModules {
                 @Override
                 public List<PermissionDefinition> permissions() {
                     return List.of(new PermissionDefinition("catalog.item.read", "View catalog items"));
+                }
+            };
+        }
+    }
+
+    /** Catalog with a receiver of test events, which fails while it has failures left. */
+    @ModuleResources("test-catalog")
+    @Configuration(proxyBeanMethods = false)
+    @Import(Catalog.class)
+    public static class CatalogWithReceiver {
+
+        public static final String TYPE = "test.thing.happened";
+
+        /** How many more deliveries fail. */
+        public static final AtomicInteger FAILURES = new AtomicInteger();
+
+        /** Each event ID once for every delivery that succeeded. */
+        public static final List<UUID> RECEIVED = new CopyOnWriteArrayList<>();
+
+        public record Thing(String name) {
+        }
+
+        @Bean
+        EventReceiver<Thing> thingReceiver(AuditService audit) {
+            return new EventReceiver<>() {
+                @Override
+                public String moduleId() {
+                    return "test-catalog";
+                }
+
+                @Override
+                public String name() {
+                    return "count-things";
+                }
+
+                @Override
+                public String type() {
+                    return TYPE;
+                }
+
+                @Override
+                public Class<Thing> payloadType() {
+                    return Thing.class;
+                }
+
+                @Override
+                public void receive(ReceivedEvent<Thing> event) {
+                    // Database work that must happen once, however often delivery is tried.
+                    audit.record("test.thing.received", null, event.organizationId(),
+                            "thing:" + event.payload().name(), "attempt " + event.attempt());
+                    if (FAILURES.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
+                        throw new IllegalStateException("The receiver is down");
+                    }
+                    RECEIVED.add(event.id());
                 }
             };
         }
