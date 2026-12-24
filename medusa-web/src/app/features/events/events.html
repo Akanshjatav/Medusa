@@ -1,0 +1,89 @@
+<app-page-header title="Events" />
+<section class="panel flush">
+  <div class="toolbar">
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      aria-label="Status"
+      [value]="status()"
+      (change)="show($event.value)"
+    >
+      @for (option of statuses; track option.value) {
+        <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    <span
+      >Modules pass events to each other after each change. Failed ones are tried again, waiting
+      longer each time.</span
+    >
+  </div>
+  <p class="success" role="status">{{ retried() }}</p>
+  <p class="error" role="alert">{{ state.error() }}</p>
+  @if (deliveries(); as deliveries) {
+    @if (deliveries.length) {
+      <div class="table">
+        <table mat-table [dataSource]="deliveries">
+          <ng-container matColumnDef="occurredAt">
+            <th mat-header-cell *matHeaderCellDef>Happened</th>
+            <td mat-cell *matCellDef="let delivery">{{ delivery.occurredAt | date: 'medium' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="type">
+            <th mat-header-cell *matHeaderCellDef>Event</th>
+            <td mat-cell *matCellDef="let delivery" class="type">{{ delivery.type }}</td>
+          </ng-container>
+          <ng-container matColumnDef="receiver">
+            <th mat-header-cell *matHeaderCellDef>Sent to</th>
+            <td mat-cell *matCellDef="let delivery" class="type">{{ delivery.receiver }}</td>
+          </ng-container>
+          <ng-container matColumnDef="attempts">
+            <th mat-header-cell *matHeaderCellDef>Tries</th>
+            <td mat-cell *matCellDef="let delivery">{{ delivery.attempts }}</td>
+          </ng-container>
+          <ng-container matColumnDef="reason">
+            <th mat-header-cell *matHeaderCellDef>
+              {{ status() === 'PENDING' ? 'Next try' : 'Reason' }}
+            </th>
+            <td mat-cell *matCellDef="let delivery" class="reason">
+              @if (status() === 'PENDING') {
+                {{ delivery.nextAttemptAt | date: 'medium' }}
+                @if (delivery.lastError) {
+                  <div class="muted">{{ delivery.lastError }}</div>
+                }
+              } @else {
+                {{ delivery.lastError ?? '' }}
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="action">
+            <th mat-header-cell *matHeaderCellDef>
+              <span class="cdk-visually-hidden">Actions</span>
+            </th>
+            <td mat-cell *matCellDef="let delivery" class="row-actions">
+              @if (mayRetry && delivery.status === 'STUCK') {
+                <button
+                  matButton="filled"
+                  type="button"
+                  [attr.aria-label]="'Try again ' + delivery.type + ' for ' + delivery.receiver"
+                  [disabled]="state.busy()"
+                  (click)="retry(delivery)"
+                >
+                  Try again
+                </button>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        </table>
+      </div>
+      @if (deliveries.length === 200) {
+        <p class="muted">Showing the newest 200.</p>
+      }
+    } @else {
+      <p class="empty">
+        {{ status() === 'STUCK' ? 'No event is stuck.' : 'There are none.' }}
+      </p>
+    }
+  } @else if (state.busy()) {
+    <p class="empty">Loading…</p>
+  }
+</section>

@@ -85,6 +85,12 @@ export class Shell implements OnInit {
           permission: Permissions.moduleRead,
         },
         {
+          label: 'Events',
+          url: '/admin/events',
+          icon: 'transfer' as const,
+          permission: Permissions.eventRead,
+        },
+        {
           label: 'Custom fields',
           url: '/admin/custom-fields',
           icon: 'tune' as const,

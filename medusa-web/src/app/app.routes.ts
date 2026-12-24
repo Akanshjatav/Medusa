@@ -96,6 +96,12 @@ export function createRoutes(modules: readonly FrontendModuleManifest[]): Routes
             ),
         },
         {
+          path: 'admin/events',
+          title: 'Events | MEDUSA',
+          canActivate: [requirePermission(Permissions.eventRead)],
+          loadComponent: () => import('./features/events/events').then((m) => m.Events),
+        },
+        {
           path: 'admin/roles',
           title: 'Roles | MEDUSA',
           canActivate: [requirePermission(Permissions.roleRead)],

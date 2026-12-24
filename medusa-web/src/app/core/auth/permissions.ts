@@ -18,4 +18,6 @@ export const Permissions = {
   viewShare: 'platform.view.share',
   configurationExport: 'platform.configuration.export',
   configurationImport: 'platform.configuration.import',
+  eventRead: 'platform.event.read',
+  eventRetry: 'platform.event.retry',
 } as const;
